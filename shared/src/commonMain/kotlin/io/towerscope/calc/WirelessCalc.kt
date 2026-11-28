@@ -97,7 +97,7 @@ object PathLoss {
     fun wifi(rssi: Int, mhz: Int, s: PathLossSettings) = distanceM(rssi.toDouble(), wifiRef(s, mhz), s.exponent)
     fun bt(d: BtDevice, s: PathLossSettings) = distanceM(d.rssi, btRef(s, d.txPowerDbm), s.exponent)
 
-    /** The setting that makes a reading taken [REF] one metre from this access point come out as one metre. */
+    /** The setting that makes a reading taken one metre from this access point come out as one metre. */
     fun calibrateWifi(rssi: Double, mhz: Int): Double = rssi + 20 * log10(mhz.coerceAtLeast(2400) / REF_MHZ)
     fun calibrateBt(rssi: Double, txPowerDbm: Int?): Double = rssi - (txPowerDbm?.coerceIn(-20, 10) ?: 0)
 }
@@ -254,6 +254,9 @@ class HotCold {
 
 /** Contents of a Wi-Fi QR code: WIFI:S:name;T:WPA;P:password;H:true;; */
 data class WifiQr(val ssid: String, val password: String, val type: String, val hidden: Boolean) {
+    /** Keeps the password out of anything that prints this. */
+    override fun toString() = "WifiQr"
+
     fun encode(): String = buildString {
         append("WIFI:T:").append(type.ifBlank { "nopass" }).append(";S:").append(esc(ssid)).append(';')
         if (password.isNotEmpty()) append("P:").append(esc(password)).append(';')
@@ -262,7 +265,7 @@ data class WifiQr(val ssid: String, val password: String, val type: String, val 
     }
 
     companion object {
-        private fun esc(s: String) = s.map { if (it in "\;,:\"") "\\$it" else "$it" }.joinToString("")
+        private fun esc(s: String) = s.map { if (it in "\\;,:\"") "\\$it" else "$it" }.joinToString("")
 
         fun parse(text: String): WifiQr? {
             val t = text.trim()

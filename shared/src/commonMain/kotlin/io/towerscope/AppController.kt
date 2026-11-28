@@ -144,6 +144,9 @@ class AppController(val platform: PlatformServices) {
     /** Long-term history is allowed in this edition and turned on by the person. */
     private val recording: Boolean get() = FeatureFlags.current.allowHistoryLogging && _settings.value.recordHistory
 
+    /** Wi-Fi and Bluetooth mode, or null where the OS doesn't allow it. */
+    val wireless: WirelessController? = platform.wireless?.let { WirelessController(it, platform, settings, heading, scope) }
+
     private val _permissionsDeferred = MutableStateFlow(false)
     /** The person tapped "Not now" on the permission explanation; show a smaller reminder instead. */
     val permissionsDeferred: StateFlow<Boolean> = _permissionsDeferred.asStateFlow()
@@ -170,6 +173,7 @@ class AppController(val platform: PlatformServices) {
     /** Call when the UI becomes visible. */
     fun start() {
         started = true
+        wireless?.onForeground(true)
         // Coming back from background recording: switch the radio back to the normal refresh rate.
         if (backgroundActive) restartRadio()
         if (permissions.value.coreGranted) startSensors()
@@ -188,6 +192,7 @@ class AppController(val platform: PlatformServices) {
     /** Call when the UI is hidden; stops radio and GPS to save battery (a running speed test continues). */
     fun stop() {
         started = false
+        wireless?.onForeground(false) // never scans, or stays unlocked, in the background
         headingJob?.cancel(); headingJob = null
         if (backgroundActive) {
             restartRadio() // keep going, at the slower background rate

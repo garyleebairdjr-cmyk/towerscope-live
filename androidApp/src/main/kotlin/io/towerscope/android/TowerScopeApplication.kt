@@ -9,7 +9,7 @@ import io.towerscope.ui.Navigator
 class TowerScopeApplication : Application() {
     val platform by lazy { AndroidPlatform(this) }
     val controller by lazy { AppController(platform) }
-    val navigator by lazy { Navigator() }
+    val navigator by lazy { Navigator(controller.settings.value.mode) }
 
     override fun onCreate() {
         super.onCreate()

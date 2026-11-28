@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 10 and 11 read this instead of data_extraction_rules.xml. Keep the two in step. -->
 <full-backup-content>
+    <!-- The Wi-Fi vault sits in no_backup, which Android never backs up; listed again here to be explicit. -->
     <exclude domain="sharedpref" path="towerscope.xml" />
     <exclude domain="file" path="history.tsv" />
     <exclude domain="file" path="history.tsv.tmp" />
     <exclude domain="file" path="history-backup.tsv.tmp" />
+    <exclude domain="root" path="no_backup/wifi-vault.bin" />
 </full-backup-content>
