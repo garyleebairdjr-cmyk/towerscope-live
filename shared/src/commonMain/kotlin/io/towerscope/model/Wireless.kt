@@ -72,3 +72,8 @@ data class BtDevice(
 
 /** What Find mode is pointing at. */
 data class FindTarget(val isWifi: Boolean, val id: String, val title: String)
+
+/** A name heard over the air, without control or text-direction characters. Null when nothing is left to show. */
+fun radioName(raw: String?): String? = raw
+    ?.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT && it != '\u200D' }
+    ?.trim()?.takeIf { it.isNotEmpty() }

@@ -26,6 +26,7 @@ import io.towerscope.model.BtKind
 import io.towerscope.model.BtSighting
 import io.towerscope.model.WifiConnection
 import io.towerscope.model.WifiNetwork
+import io.towerscope.model.radioName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -118,7 +119,7 @@ class AndroidWireless(private val app: Context) : WirelessServices {
                 val bssid = i?.bssid?.uppercase()
                 emit(
                     if (i == null || bssid == null || i.networkId == -1 && i.rssi <= -127 || bssid == "02:00:00:00:00:00" || bssid == "00:00:00:00:00:00") null
-                    else WifiConnection(i.ssid?.removeSurrounding("\"")?.takeIf { it != "<unknown ssid>" }, bssid, i.rssi, i.frequency, i.linkSpeed.takeIf { it > 0 }),
+                    else WifiConnection(radioName(i.ssid?.removeSurrounding("\"")?.takeIf { it != "<unknown ssid>" }), bssid, i.rssi, i.frequency, i.linkSpeed.takeIf { it > 0 }),
                 )
                 delay(1000)
             }
@@ -131,7 +132,7 @@ class AndroidWireless(private val app: Context) : WirelessServices {
         val ageMs = (SystemClock.elapsedRealtime() - timestamp / 1000).coerceAtLeast(0)
         return WifiNetwork(
             // Hidden networks broadcast an empty name or a run of NULs.
-            ssid = SSID.orEmpty().trim('\u0000').takeIf { it != "<unknown ssid>" }.orEmpty(),
+            ssid = radioName(SSID?.takeIf { it != "<unknown ssid>" }).orEmpty(),
             bssid = bssid, rssi = level, frequencyMhz = frequency,
             channelWidthMhz = when (channelWidth) {
                 ScanResult.CHANNEL_WIDTH_20MHZ -> 20
@@ -194,7 +195,7 @@ class AndroidWireless(private val app: Context) : WirelessServices {
         val rec = scanRecord
         val maker = rec?.manufacturerSpecificData?.takeIf { it.size() > 0 }?.keyAt(0)?.let { COMPANY[it] }
         return BtSighting(
-            name = rec?.deviceName ?: runCatching { device.name }.getOrNull(),
+            name = radioName(rec?.deviceName) ?: radioName(runCatching { device.name }.getOrNull()),
             address = device.address, rssi = rssi,
             kind = if (runCatching { device.type }.getOrNull() == BluetoothDevice.DEVICE_TYPE_DUAL) BtKind.DUAL else BtKind.LE,
             category = rec?.bytes?.let { appearance(it) } ?: category(runCatching { device.bluetoothClass }.getOrNull()),
@@ -215,7 +216,7 @@ class AndroidWireless(private val app: Context) : WirelessServices {
         val rssi = getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).takeIf { it != Short.MIN_VALUE } ?: return null
         val type = runCatching { d.type }.getOrNull()
         return BtSighting(
-            name = getStringExtra(BluetoothDevice.EXTRA_NAME) ?: runCatching { d.name }.getOrNull(),
+            name = radioName(getStringExtra(BluetoothDevice.EXTRA_NAME)) ?: radioName(runCatching { d.name }.getOrNull()),
             address = d.address, rssi = rssi.toInt(),
             // Discovery also reports BLE-only devices it happens to hear.
             kind = when (type) { BluetoothDevice.DEVICE_TYPE_LE -> BtKind.LE; BluetoothDevice.DEVICE_TYPE_DUAL -> BtKind.DUAL; else -> BtKind.CLASSIC },

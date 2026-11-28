@@ -137,4 +137,12 @@ class WirelessTest {
         repo.save(repo.load().copy(mode = AppMode.WIRELESS, pathLoss = PathLossSettings(2.5, -45.0, -62.0)))
         assertEquals(AppMode.WIRELESS, repo.load().mode); assertEquals(PathLossSettings(2.5, -45.0, -62.0), repo.load().pathLoss)
     }
+
+    @Test fun radioNamesAreSafeToShow() {
+        assertEquals("Tag", io.towerscope.model.radioName("T\u0000a\u0007g\u0000"))
+        assertEquals("abc", io.towerscope.model.radioName("\u202Eabc\u2066"))
+        assertEquals("Ana’s ☕ 日本", io.towerscope.model.radioName("Ana’s ☕ 日本 "))
+        assertEquals(null, io.towerscope.model.radioName("\u0000\u0000"))
+        assertEquals(null, io.towerscope.model.radioName(null))
+    }
 }
