@@ -29,6 +29,11 @@ import io.towerscope.data.SpeedResult
 import io.towerscope.data.SpeedTestState
 import io.towerscope.data.UnitSystem
 import io.towerscope.data.SpeedTester
+import io.towerscope.data.NoServiceRecord
+import io.towerscope.data.NoServiceWatch
+import io.towerscope.data.RetryBackoff
+import io.towerscope.data.TextFile
+import io.towerscope.data.TowerCache
 import io.towerscope.data.TowerDatabase
 import io.towerscope.model.CellObservation
 import io.towerscope.model.DatabaseTower
@@ -50,7 +55,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Long-lived application state holder shared by both platforms. */
 class AppController(val platform: PlatformServices) {
@@ -113,6 +124,7 @@ class AppController(val platform: PlatformServices) {
 
     private val historyStore = HistoryStore(platform.historyFile)
     private val signalSampler = SignalSampler()
+    private val noServiceWatch = NoServiceWatch()
     private val _longHistory = MutableStateFlow<List<HistoryRecord>>(emptyList())
     /** On-phone history of signal readings and speed tests (up to 90 days), oldest first. */
     val longHistory: StateFlow<List<HistoryRecord>> = _longHistory.asStateFlow()
@@ -160,6 +172,7 @@ class AppController(val platform: PlatformServices) {
             pendingHistory.clear()
             historyLoaded = true
         }
+        scope.launch { loadTowerCache() }
         scope.launch {
             permissions.map { it.coreGranted }.distinctUntilChanged().collect { granted ->
                 if (granted && (started || backgroundActive)) startSensors()
@@ -324,11 +337,81 @@ class AppController(val platform: PlatformServices) {
                     s.timestampMs, platform.localHour(s.timestampMs), la, lo,
                     cell.identity.key.takeIf { cell.identity.isLookupable }, cell.identity.radio,
                     dbm, cell.signal.sinr, cell.signal.rsrq, deviceLabel,
-                )
+                    cell.signal.timingAdvance, cell.signal.timingAdvanceMicros, cell.identity.channel, f?.accuracyM?.roundToInt(),
+                ).withLocation(_settings.value.historyLocation) as SignalRecord
                 if (signalSampler.shouldRecord(rec)) addHistory(rec)
             }
         }
+        if (recording) {
+            val f = freshFix()
+            // A registered cell means there is service, whatever the summary says.
+            val out = s.network.outOfService == true && s.serving == null
+            if (noServiceWatch.shouldRecord(out, s.timestampMs, f?.lat, f?.lon)) addHistory(
+                NoServiceRecord(
+                    s.timestampMs, platform.localHour(s.timestampMs), f?.lat, f?.lon, deviceLabel, f?.accuracyM?.roundToInt(),
+                ).withLocation(_settings.value.historyLocation),
+            )
+        }
         // Resolve tower positions for serving cells and complete neighbor identities.
+        resolveTowers(s)
+    }
+
+    private val towerCache = TowerCache()
+    private val cacheFile: TextFile? get() = platform.towerCacheFile?.takeIf { FeatureFlags.current.allowTowerCacheFile }
+    private val cacheLock = Mutex()
+    private var cacheLoaded = false
+    private var cacheSaveJob: Job? = null
+    private val _rememberedTowers = MutableStateFlow(0)
+    /** How many cells the app holds an answer for. */
+    val rememberedTowers: StateFlow<Int> = _rememberedTowers.asStateFlow()
+    val canRememberTowers: Boolean get() = cacheFile != null
+
+    private suspend fun loadTowerCache() {
+        val file = cacheFile
+        if (file != null) {
+            val keep = _settings.value.rememberTowers
+            val text = withContext(Dispatchers.Default) { cacheLock.withLock { if (keep) file.read() else { file.delete(); null } } }
+            // It may have been turned off while the file was being read.
+            if (_settings.value.rememberTowers) text?.let { towerCache.load(it, platform.nowMs()) }
+        }
+        cacheLoaded = true
+        if (towerCache.cellCount > 0) towerCacheChanged()
+        _snapshot.value?.let { resolveTowers(it) }
+    }
+
+    /** Saves shortly after the last change, so a burst of lookups is one write. */
+    private fun towerCacheChanged() {
+        _rememberedTowers.value = towerCache.cellCount
+        val file = cacheFile ?: return
+        if (!cacheLoaded || !_settings.value.rememberTowers) return // never write over a file not read yet
+        cacheSaveJob?.cancel()
+        cacheSaveJob = scope.launch {
+            delay(3_000)
+            val text = towerCache.encode()
+            withContext(Dispatchers.Default) { cacheLock.withLock { file.write(text) } }
+        }
+    }
+
+    /** Forgets every stored tower position. Towers in use are looked up again as needed. */
+    fun clearTowerCache() {
+        towerCache.clear()
+        _rememberedTowers.value = 0
+        val pending = cacheSaveJob
+        cacheSaveJob = null
+        val file = cacheFile ?: return
+        scope.launch {
+            // Let a write that has begun finish first, so it can't bring the file back.
+            pending?.cancelAndJoin()
+            withContext(Dispatchers.Default) { cacheLock.withLock { file.delete() } }
+        }
+    }
+
+    fun setRememberTowers(on: Boolean) {
+        updateSettings { it.copy(rememberTowers = on) }
+        if (on) towerCacheChanged() else clearTowerCache()
+    }
+
+    private fun resolveTowers(s: RadioSnapshot) {
         s.cells.filter { it.identity.isLookupable }
             .sortedByDescending { it.isServing }
             .take(6)
@@ -338,45 +421,88 @@ class AppController(val platform: PlatformServices) {
     private fun ensureLookup(cell: CellObservation) {
         val key = cell.identity.key
         val existing = _lookups.value[key]
-        if (existing != null && existing !is TowerLookup.NoApiKey && existing !is TowerLookup.Failed) return
         val apiKey = _settings.value.openCellIdKey
         if (apiKey.isBlank()) {
-            _lookups.update { it + (key to TowerLookup.NoApiKey) }
+            if (existing == null || existing is TowerLookup.Failed) _lookups.update { it + (key to TowerLookup.NoApiKey) }
             return
         }
-        if (existing is TowerLookup.Failed && failedRecently(key)) return
-        _lookups.update { it + (key to TowerLookup.Loading) }
+        if (existing == TowerLookup.Loading) return
+        if (!cacheLoaded) return // a moment after start; the saved answers are on their way
+        val now = platform.nowMs()
+        towerCache.cell(key, now)?.let { known ->
+            if (known != existing) _lookups.update { it + (key to known) }
+            return
+        }
+        if (failedRecently(key) || !lookupsInFlight.add(key)) return
+        // An answer already on screen stays there while it is checked again.
+        if (existing !is TowerLookup.Found && existing != TowerLookup.NotFound) _lookups.update { it + (key to TowerLookup.Loading) }
         scope.launch {
-            val result = towerDb.lookup(cell.identity, apiKey)
-            if (result is TowerLookup.Failed) failureTimes[key] = platform.nowMs()
-            _lookups.update { it + (key to result) }
+            try {
+                val result = towerDb.lookup(cell.identity, apiKey)
+                // The key was changed or removed meanwhile; this answer belongs to the old one.
+                if (_settings.value.openCellIdKey != apiKey) return@launch
+                if (result is TowerLookup.Failed) failureTimes[key] = platform.nowMs()
+                if (towerCache.put(key, result, platform.nowMs())) towerCacheChanged()
+                val shown = _lookups.value[key]
+                val keepOld = result is TowerLookup.Failed && shown is TowerLookup.Found
+                if (!keepOld) _lookups.update { it + (key to result) }
+            } finally {
+                lookupsInFlight.remove(key)
+            }
         }
     }
 
+    private val lookupsInFlight = mutableSetOf<String>()
     private val failureTimes = mutableMapOf<String, Long>()
     private fun failedRecently(key: String) = (failureTimes[key] ?: 0L) > platform.nowMs() - 60_000
 
+    private val nearbyBackoff = RetryBackoff()
+    private var nearbyJob: Job? = null
+
     private fun onFix(f: GeoFix) {
         _fix.value = f
+        if (_nearby.value.loading || !nearbyBackoff.ready(platform.nowMs())) return
         val last = lastNearbyFix
-        if (last == null || Geo.distanceM(last.lat, last.lon, f.lat, f.lon) > 400) {
-            refreshNearby(f)
-        }
+        if (nearbyBackoff.failing || last == null || Geo.distanceM(last.lat, last.lon, f.lat, f.lon) > NEARBY_MOVE_M) searchNearby(f, force = false)
     }
 
+    /** Asks the database again, whatever is already known. */
     fun refreshNearby(f: GeoFix? = _fix.value) {
         f ?: return
+        searchNearby(f, force = true)
+    }
+
+    private fun searchNearby(f: GeoFix, force: Boolean) {
         val key = _settings.value.openCellIdKey
         if (key.isBlank()) {
             _nearby.value = NearbyState(error = null, needsKey = true)
             return
         }
+        if (!force) towerCache.area(f.lat, f.lon, NEARBY_MOVE_M, platform.nowMs())?.let { a ->
+            lastNearbyFix = f.copy(lat = a.lat, lon = a.lon)
+            nearbyBackoff.reset()
+            _nearby.value = NearbyState(towers = a.towers, centerLat = a.lat, centerLon = a.lon)
+            return
+        }
         lastNearbyFix = f
         _nearby.update { it.copy(loading = true, needsKey = false) }
-        scope.launch {
-            towerDb.nearby(f.lat, f.lon, key).fold(
-                onSuccess = { towers -> _nearby.value = NearbyState(towers = towers, centerLat = f.lat, centerLon = f.lon) },
-                onFailure = { e -> _nearby.update { it.copy(loading = false, error = e.message ?: "Lookup failed") } },
+        nearbyJob?.cancel()
+        nearbyJob = scope.launch {
+            val found = towerDb.nearby(f.lat, f.lon, key)
+            val now = platform.nowMs()
+            found.fold(
+                onSuccess = { towers ->
+                    nearbyBackoff.reset()
+                    towerCache.putArea(f.lat, f.lon, towers, now)
+                    towerCacheChanged()
+                    _nearby.value = NearbyState(towers = towers, centerLat = f.lat, centerLon = f.lon)
+                    // Some of these may be cells the phone is using now.
+                    _snapshot.value?.let { resolveTowers(it) }
+                },
+                onFailure = { e ->
+                    nearbyBackoff.failed(now)
+                    _nearby.update { it.copy(loading = false, error = e.message ?: "Lookup failed") }
+                },
             )
         }
     }
@@ -391,6 +517,9 @@ class AppController(val platform: PlatformServices) {
             _lookups.value = emptyMap()
             failureTimes.clear()
             lastNearbyFix = null
+            nearbyBackoff.reset()
+            nearbyJob?.cancel()
+            if (new.openCellIdKey.isBlank()) clearTowerCache()
             _snapshot.value?.let { onSnapshot(it) }
             refreshNearby()
         }
@@ -399,6 +528,7 @@ class AppController(val platform: PlatformServices) {
 
     fun retryLookup(cell: CellObservation) {
         failureTimes.remove(cell.identity.key)
+        towerCache.forget(cell.identity.key)
         _lookups.update { it - cell.identity.key }
         ensureLookup(cell)
     }
@@ -437,12 +567,16 @@ class AppController(val platform: PlatformServices) {
                             val f = freshFix()
                             val (la, lo) = _settings.value.historyLocation.apply(f?.lat, f?.lon)
                             val cellular = net?.transport == io.towerscope.model.Transport.CELLULAR
+                            // Only a reading from around the end of the test, and only when the test used this radio.
+                            val near = serving?.takeIf { cellular && now - it.timestampMs < 30_000 }
                             addHistory(
                                 SpeedRecord(
                                     now, platform.localHour(now), la, lo,
                                     serving?.identity?.takeIf { cellular && it.isLookupable }?.key,
                                     st.downMbps, st.upMbps, st.pingMs, cellular, deviceLabel,
-                                ),
+                                    near?.identity?.radio, near?.signal?.let { it.rsrp ?: it.rscp ?: it.dbm }, near?.signal?.sinr, near?.signal?.rsrq,
+                                    f?.accuracyM?.roundToInt(),
+                                ).withLocation(_settings.value.historyLocation),
                             )
                         }
                         recomputeAdvice()
@@ -543,13 +677,27 @@ class AppController(val platform: PlatformServices) {
         scope.launch(Dispatchers.Default) { historyStore.clear() }
     }
 
-    fun analyze(cell: CellObservation): CellAnalysis =
-        Analyzer.analyze(cell, _lookups.value[cell.identity.key], _fix.value, _settings.value, _snapshot.value?.network, _nearby.value.towers)
+    private var analysisInputs: List<Any?> = emptyList()
+    private val analysisMemo = HashMap<CellObservation, CellAnalysis>()
+
+    /** Several screens ask for the same cell, so the result is kept until something it depends on changes. Main thread only. */
+    fun analyze(cell: CellObservation): CellAnalysis {
+        val inputs = listOf(_lookups.value, _fix.value, _settings.value, _snapshot.value?.network, _nearby.value.towers)
+        if (inputs.size != analysisInputs.size || inputs.indices.any { inputs[it] !== analysisInputs[it] }) {
+            analysisInputs = inputs
+            analysisMemo.clear()
+        }
+        return analysisMemo.getOrPut(cell) {
+            Analyzer.analyze(cell, _lookups.value[cell.identity.key], _fix.value, _settings.value, _snapshot.value?.network, _nearby.value.towers)
+        }
+    }
 
     fun openUrl(url: String) = platform.openUrl(url)
 
     private companion object {
         const val MAX_HISTORY = 600
+        /** A search covers about 1 km each way, so it holds until the person has moved this far. */
+        const val NEARBY_MOVE_M = 400.0
         const val STALE_HOLD_MS = 15_000L
         const val FAST_INTERVAL_MS = 1_000L
         /** History keeps about one reading a minute, so the radio needn't be read often with the app closed. */

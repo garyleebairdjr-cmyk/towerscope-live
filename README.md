@@ -107,7 +107,7 @@ Everything in this table is on Android. The **iPhone** column says what Apple al
 | **Metric drill-down** | Threshold scale, history with min/avg/max/std dev, and values derived from the metric: path loss, SNR margin, modulation, Shannon limit, MIMO rank, distance from TA, and MCS from CQI. Each metric also explains what it is, what affects it and how to improve it. | No |
 | **Cell detail** | Distance compared across 4 methods (with error bars), a compass arrow pointing to the tower, and the throughput model with every input. Also: band and frequencies (DL/UL), wavelength, Fresnel zone, radio horizon, elevation angle, Doppler, decoded IDs (eNB/gNB ID, sector, PCI group, RNC…) and tower coordinates. | No |
 | **Towers** | Cells your phone hears (serving, secondary, neighbors) and towers recorded in OpenCelliD within about 1 km. Each is tagged *serving*, *heard* or *nearest*. | Database towers only |
-| **History & patterns** | Open-source edition, off until you turn it on. On-phone history of signal and speed tests (up to 90 days) that finds your best places, time-of-day patterns, your best towers, and alerts when things get worse. You choose exact, approximate or no location, whether it goes into your Google backup, and whether it keeps recording with the app closed. You can export it as a CSV file. | No (same as the Play edition) |
+| **History & patterns** | Open-source edition, off until you turn it on. On-phone history of signal, speed tests and places with no service (up to 90 days) that finds your best places, time-of-day patterns, your best towers, and alerts when things get worse. You choose exact, approximate or no location, whether it goes into your Google backup, and whether it keeps recording with the app closed. You can export it as a CSV file. | No (same as the Play edition) |
 | **Diagnosis** | Checks the readings for common problems: weak signal, strong-but-noisy signal, a neighbor cell that stays much stronger, weak 5G, battery saver, an active VPN, outdated software, and congestion (good signal, poor measured speed). Each finding explains what to do and opens the right settings page. | Limited to checks that don't need signal readings |
 | **Find best spot** | Walk around and compare a 4-second signal average at each place. Save spots and they're ranked automatically, and the phone vibrates at a new best. | No |
 | **Better signal guide** | Plain-language explanations of what actually improves reception, by roughly how much, and which popular tricks don't work. | Yes |
@@ -152,6 +152,8 @@ looks them up in [OpenCelliD](https://opencellid.org). A key is free:
 
 OpenCelliD calls it an access token; the app calls it an API key. They're the same thing. The key is
 stored only on the device, is excluded from backup, and is kept when you update the app.
+Answers are reused instead of being looked up again. The open-source edition saves tower positions on the phone
+for up to 30 days (never backed up); you can turn that off or clear it in Settings.
 There's a [step-by-step guide with pictures](https://github.com/garyleebairdjr-cmyk/towerscope-live/wiki/Getting-an-OpenCelliD-Key).
 
 Without a key, distance still works through timing advance and the path-loss model. The radar then shows a

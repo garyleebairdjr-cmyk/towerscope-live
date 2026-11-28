@@ -153,7 +153,66 @@ class HistoryTest {
         assertEquals(HistoryCsv.HEADER, lines[0])
         assertEquals(3, lines.size)
         assertTrue(lines[1].startsWith("2027-01-15T08:00:00Z,12,signal,47.61,-122.34,"), lines[1])
-        assertTrue(lines[2].endsWith(",42.5,10.0,30.0,yes,\"Acme, Inc. Phone\""), lines[2])
+        assertTrue(lines[2].endsWith(",42.5,10.0,30.0,yes,\"Acme, Inc. Phone\",,,,"), lines[2])
+    }
+
+    @Test
+    fun codecRoundTripsNewFieldsAndNoService() {
+        val a = sig(now, -95).copy(timingAdvance = 3, timingAdvanceMicros = 12, channel = 850, accuracyM = 8)
+        val b = spd(now, 42.5).copy(radio = RadioType.LTE, signalDbm = -97, sinrDb = 4.5, rsrqDb = -12, accuracyM = 9)
+        val c = NoServiceRecord(now, 12, home.first, home.second, phone, 20)
+        listOf(a, b, c).forEach { assertEquals(it, HistoryCodec.decode(HistoryCodec.encode(it))) }
+    }
+
+    @Test
+    fun codecReadsLinesFromOlderVersions() {
+        val s = HistoryCodec.decode("S\t$now\t12\t47.61\t-122.34\tLTE:1:2:3:4\tLTE\t-95\t10.0\t-11\t$phone") as SignalRecord
+        assertEquals(phone, s.device)
+        assertNull(s.timingAdvance)
+        val t = HistoryCodec.decode("T\t$now\t12\t47.61\t-122.34\tLTE:1:2:3:4\t42.5\t10.0\t30.0\t1\t$phone") as SpeedRecord
+        assertEquals(42.5, t.downMbps)
+        assertNull(t.signalDbm)
+    }
+
+    @Test
+    fun lessPreciseLocationAlsoDropsDistanceToTower() {
+        val r = sig(now, -90).copy(timingAdvance = 3, timingAdvanceMicros = 12, channel = 850, accuracyM = 8)
+        val approx = r.withLocation(HistoryLocation.APPROXIMATE) as SignalRecord
+        assertNull(approx.timingAdvance)
+        assertNull(approx.timingAdvanceMicros)
+        assertNull(approx.accuracyM)
+        assertEquals(850, approx.channel)
+        assertEquals(r, r.withLocation(HistoryLocation.EXACT))
+    }
+
+    @Test
+    fun csvRowsAllMatchTheHeader() {
+        val rows = HistoryCsv.encode(listOf(sig(now, -95), spd(now, 42.5), NoServiceRecord(now, 12, null, null, phone))).trim().lines()
+        assertEquals(setOf(19), rows.map { it.split(',').size }.toSet())
+        assertTrue(rows[3].contains(",no_service,"))
+    }
+
+    @Test
+    fun noServiceNeedsTwoReportsThenAboutOneAMinute() {
+        val w = NoServiceWatch()
+        fun out(t: Long, lat: Double = home.first) = w.shouldRecord(true, now + t, lat, home.second)
+        assertFalse(out(0))
+        assertFalse(out(3_000))
+        assertTrue(out(20_000))
+        assertFalse(out(40_000))
+        assertTrue(out(41_000, home.first + 0.001)) // moved about 110 m
+        assertTrue(out(101_000, home.first + 0.001))
+        assertFalse(w.shouldRecord(false, now + 104_000, null, null)) // service is back
+        assertFalse(out(107_000))
+        assertFalse(out(300_000)) // a long gap starts again
+    }
+
+    @Test
+    fun noServiceAloneIsNotAnEmptyHistory() {
+        val r = Insights.report(listOf(NoServiceRecord(now, 12, home.first, home.second, phone)), null, null, now)
+        assertFalse(r.isEmpty)
+        assertEquals(1, r.noServiceCount)
+        assertTrue(r.places.isEmpty())
     }
 
     @Test

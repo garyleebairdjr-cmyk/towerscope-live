@@ -89,6 +89,7 @@ private fun SummaryCard(controller: AppController, r: InsightReport) {
         SectionHeader("Your history", subtitle = "Kept on this phone for up to 90 days")
         KeyValueRow("Signal readings", "${r.signalCount}")
         Divider(); KeyValueRow("Speed tests", "${r.speedCount}")
+        if (r.noServiceCount > 0) { Divider(); KeyValueRow("No-service moments", "${r.noServiceCount}") }
         r.sinceMs?.let {
             val days = ((controller.platform.nowMs() - it) / 86_400_000L).toInt()
             Divider(); KeyValueRow("Covers", if (days < 1) "Today" else "$days day${if (days == 1) "" else "s"}")
@@ -206,7 +207,7 @@ private fun HistorySettingsCard(controller: AppController) {
         SectionHeader("What TowerScope keeps", subtitle = "Your choice. Nothing here is ever uploaded by the app.")
 
         SwitchRow(
-            "Record history", "Signal about once a minute while the app is open, plus each speed test.",
+            "Record history", "Signal about once a minute while the app is open, each speed test, and where there was no service.",
             settings.recordHistory,
         ) { on -> controller.setRecordHistory(on) }
 
@@ -280,7 +281,7 @@ private fun HistorySettingsCard(controller: AppController) {
             title = { Text("Delete all history?") },
             text = {
                 Text(
-                    "This removes every saved signal reading and speed test from this phone. If history was in your Google " +
+                    "This removes every saved signal reading, speed test and no-service note from this phone. If history was in your Google " +
                         "backup, it's removed from there at the next backup. This can't be undone.",
                     fontSize = 13.sp, color = Palette.TextDim,
                 )
@@ -292,7 +293,7 @@ private fun HistorySettingsCard(controller: AppController) {
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, color = Palette.Text)

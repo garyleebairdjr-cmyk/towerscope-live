@@ -40,7 +40,7 @@ not keep long-term location history.
 - Your settings, including the OpenCelliD API key if you add one. The key is excluded from Android's
   cloud backup.
 - Live readings and speed-test results for the current session, such as the signal chart on the Signal
-  tab. These are kept in memory and are gone when the app closes.
+  tab, and tower positions looked up from OpenCelliD. These are kept in memory and are gone when the app closes.
 - Any "best spot" readings you choose to save: the name you give the spot, its average signal, and the
   time. Saved spots don't include a location.
 - The date you first opened the app, for the free trial, and a note that you've unlocked the app.

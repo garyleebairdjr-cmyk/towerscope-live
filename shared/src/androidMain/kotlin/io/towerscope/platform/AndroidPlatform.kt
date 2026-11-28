@@ -253,12 +253,20 @@ class AndroidPlatform(context: Context) : PlatformServices {
                 else if (on) to.createNewFile()
             }
         }
+    }
 
-        private fun atomicWrite(target: java.io.File, text: String) {
-            val tmp = java.io.File(target.parentFile, target.name + ".tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(target)) { target.writeText(text); tmp.delete() }
-        }
+    private fun atomicWrite(target: java.io.File, text: String) {
+        val tmp = java.io.File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) { target.writeText(text); tmp.delete() }
+    }
+
+    /** In no_backup, which Android leaves out of cloud backup and device transfer. */
+    override val towerCacheFile: io.towerscope.data.TextFile = object : io.towerscope.data.TextFile {
+        private val f get() = java.io.File(app.noBackupFilesDir, "towers.tsv")
+        override fun read(): String? = runCatching { f.takeIf { it.exists() }?.readText() }.getOrNull()
+        override fun write(text: String) { runCatching { atomicWrite(f, text) } }
+        override fun delete() { runCatching { f.delete() } }
     }
 
     /** Set at startup by the open-source edition, which can record with the app closed. */

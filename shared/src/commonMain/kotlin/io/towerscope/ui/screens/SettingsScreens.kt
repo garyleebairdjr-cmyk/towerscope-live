@@ -91,6 +91,17 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
                     fontSize = 12.sp, color = Palette.TextDim, lineHeight = 18.sp,
                 )
             }
+            if (controller.canRememberTowers) {
+                val count by controller.rememberedTowers.collectAsState()
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(
+                    "Remember tower positions",
+                    "Saves looked-up towers on this phone for up to 30 days, so they don't have to be asked for again. Not backed up. " +
+                        "The list hints at areas you've been in; turning this off deletes it.",
+                    settings.rememberTowers,
+                ) { controller.setRememberTowers(it) }
+                if (settings.rememberTowers && count > 0) TextButton(onClick = { controller.clearTowerCache() }) { Text("Clear remembered towers ($count)") }
+            }
         }
 
         GlassCard(Modifier.fillMaxWidth()) {

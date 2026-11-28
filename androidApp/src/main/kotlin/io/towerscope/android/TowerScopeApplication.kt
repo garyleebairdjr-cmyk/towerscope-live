@@ -21,6 +21,7 @@ class TowerScopeApplication : Application() {
             allowBackgroundLocation = BuildConfig.ALLOW_BACKGROUND_LOCATION,
             allowHistoryLogging = BuildConfig.ALLOW_HISTORY_LOGGING,
             allowHistoryExport = BuildConfig.ALLOW_HISTORY_EXPORT,
+            allowTowerCacheFile = !BuildConfig.IS_PLAY_EDITION,
             allowPlayBilling = BuildConfig.ALLOW_PLAY_BILLING,
         )
         Edition.install(this)

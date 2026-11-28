@@ -19,10 +19,13 @@ been. The Play edition is built for them.
 
 Some people want more: a record of signal and speed over weeks, exact GPS on each reading, a spreadsheet
 they can analyse, or readings collected while the phone sits in a pocket. The open-source edition does
-all of that, and every extra is something you switch on yourself.
+all of that, and recording is something you switch on yourself.
 
 - Precise GPS distance and direction, as in the Play edition.
 - Optional on-phone history (off until you turn it on), with exact, approximate or no location on each reading.
+- History also notes where there was no service, and the signal during each speed test.
+- Remembers looked-up tower positions on the phone for up to 30 days (on to start with, off and clear in
+  Settings). The list hints at areas you've been in, so it's never backed up.
 - Optional export of that history as a CSV spreadsheet, through Android's share sheet.
 - Optional recording with the app closed. It shows a notification the whole time, with a Stop button.
 - Free. You build it yourself or install the APK from GitHub. It is not the Play listing.
@@ -51,6 +54,7 @@ It follows the Play edition's privacy rules and price. The details are in [IOS.m
 | Background recording | Not available | Optional, off by default, with a notification while it runs | Not available |
 | Long-term history | Not available | Optional, off by default, up to 90 days on the phone | Not available |
 | Location kept with history | Not applicable | Your choice: exact, approximate (about 100 m) or none | Not applicable |
+| Tower positions from OpenCelliD | In memory until the app closes | Saved on the phone up to 30 days, can be turned off; never backed up | In memory until the app closes |
 | Google backup of history | Not applicable | Optional, off by default | Not applicable |
 | Export | Not available | Optional CSV export | Not available |
 | Billing | Google Play, one-time unlock | None | App Store, one-time unlock |

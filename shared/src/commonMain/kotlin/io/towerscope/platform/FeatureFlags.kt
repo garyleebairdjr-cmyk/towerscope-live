@@ -19,6 +19,8 @@ data class FeatureFlags(
     val allowHistoryLogging: Boolean = true,
     /** Share or save the history as a file. */
     val allowHistoryExport: Boolean = false,
+    /** Tower positions may be saved between runs. They hint at where the person has been, so store editions keep them in memory. */
+    val allowTowerCacheFile: Boolean = false,
     /** Seven-day trial, then a one-time unlock through Google Play (Android). The App Store build uses StoreKit instead. */
     val allowPlayBilling: Boolean = false,
 ) {

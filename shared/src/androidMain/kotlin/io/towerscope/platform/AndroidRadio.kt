@@ -349,7 +349,22 @@ internal class AndroidRadio(private val context: Context) {
                 }
             },
             simCount = simCount,
+            outOfService = outOfService(serviceState),
         )
+    }
+
+    /** Airplane mode and a missing SIM aren't "no service": they say nothing about coverage here. */
+    private fun outOfService(s: ServiceState?): Boolean? {
+        if (s == null || tm.simState != TelephonyManager.SIM_STATE_READY) return null
+        return when (s.state) {
+            ServiceState.STATE_IN_SERVICE -> false
+            ServiceState.STATE_OUT_OF_SERVICE, ServiceState.STATE_EMERGENCY_ONLY ->
+                // The state above follows voice; a phone can still have mobile data.
+                !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && s.networkRegistrationInfoList.any {
+                    it.transportType == android.telephony.AccessNetworkConstants.TRANSPORT_TYPE_WWAN && it.isRegistered
+                })
+            else -> null
+        }
     }
 
     @Suppress("DEPRECATION")

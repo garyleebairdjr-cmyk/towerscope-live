@@ -34,6 +34,8 @@ data class AppSettings(
     val historyLocation: HistoryLocation = HistoryLocation.APPROXIMATE,
     /** Keep recording while the app is closed (open-source edition, opt-in, shows a notification). */
     val backgroundRecording: Boolean = false,
+    /** Save tower positions on the phone between runs (open-source edition). */
+    val rememberTowers: Boolean = true,
 ) {
     val hasApiKey: Boolean get() = openCellIdKey.isNotBlank()
 }
@@ -52,6 +54,7 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
             recordHistory = store.getString(K_HISTORY)?.toBooleanStrictOrNull() ?: d.recordHistory,
             historyLocation = store.getString(K_HISTORY_LOC)?.let { v -> HistoryLocation.entries.firstOrNull { it.name == v } } ?: d.historyLocation,
             backgroundRecording = store.getString(K_BACKGROUND)?.toBooleanStrictOrNull() ?: d.backgroundRecording,
+            rememberTowers = store.getString(K_TOWERS)?.toBooleanStrictOrNull() ?: d.rememberTowers,
         )
     }
 
@@ -66,6 +69,7 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
         store.putString(K_HISTORY, s.recordHistory.toString())
         store.putString(K_HISTORY_LOC, s.historyLocation.name)
         store.putString(K_BACKGROUND, s.backgroundRecording.toString())
+        store.putString(K_TOWERS, s.rememberTowers.toString())
     }
 
     private companion object {
@@ -79,5 +83,6 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
         const val K_HISTORY = "record_history"
         const val K_HISTORY_LOC = "history_location"
         const val K_BACKGROUND = "background_recording"
+        const val K_TOWERS = "remember_towers"
     }
 }
