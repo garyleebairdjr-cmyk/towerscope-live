@@ -31,6 +31,9 @@ The app explains each permission on its own screen first, and Android only asks 
 | Phone (`READ_PHONE_STATE`) | Optional. Android's dialog calls this "make and manage phone calls", but TowerScope only reads the network type (for example LTE or 5G), whether 5G is active, and carrier-aggregation bandwidths. It is never used to read your phone number, calls, contacts or call log, and never to identify you. The app works without it, with fewer details. |
 | Internet and network state | Tower lookups (if you add an OpenCelliD key), speed tests you start, and telling Wi-Fi from mobile data. |
 | Google Play billing | The one-time unlock described below. |
+| Nearby Wi-Fi devices (`NEARBY_WIFI_DEVICES`) | Wireless mode only. Lists nearby Wi-Fi networks and their signal strength. Not used to work out your location. |
+| Nearby devices / Bluetooth (`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`) | Wireless mode only. Lists nearby Bluetooth devices and their signal strength, and reads a device's name when it shares one. Not used to work out your location. |
+| Biometric or device unlock | Wireless mode only. Protects the Wi-Fi vault so saved passwords can only be viewed after you unlock. |
 
 The Play edition does **not** request background location, does not run a background service, and does
 not keep long-term location history.
@@ -63,6 +66,33 @@ mobile data, the app asks before it starts, because a test can use a fair amount
 
 **Google Play or the App Store.** The store you got the app from handles installing and updating it, and
 the one-time purchase.
+
+## Wi-Fi and Bluetooth scanning
+
+Wireless mode can list nearby Wi-Fi networks (including hidden networks, which appear without a name) and
+nearby Bluetooth devices, estimate how far away they are, and point you toward one.
+
+- Network and device details, such as names, hardware addresses and signal strength, are processed on your
+  phone only.
+- They are shown while you're looking at them and are not stored, unless you choose to save an entry to
+  the Wi-Fi vault.
+- They are never uploaded, shared or sent anywhere.
+- The app does not try to reveal the names of hidden networks.
+- Scanning happens only while the app is open on your screen. It never scans in the background.
+
+## Wi-Fi vault
+
+The Wi-Fi vault lets you keep a list of network names (SSIDs) and passwords for your own reference.
+
+- You add entries yourself, by typing them in or by scanning a Wi-Fi QR code. The app has no access to the
+  Wi-Fi passwords Android has already saved on your phone.
+- Entries are stored only on your phone, encrypted with a key held in Android Keystore.
+- Viewing an entry requires your fingerprint, face or device unlock.
+- Vault entries are never uploaded, shared, synced, included in Android's cloud backup, written to logs or
+  included in any export.
+- If you choose to share an entry as a QR code, the code is shown on your screen only. Nothing is sent.
+- Deleting an entry, clearing the app's storage or uninstalling the app removes vault data permanently. It
+  can't be recovered.
 
 ## Free trial and the one-time unlock
 
