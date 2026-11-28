@@ -63,7 +63,7 @@ class AndroidWireless(private val app: Context) : WirelessServices {
         val s = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val lm = app.getSystemService(LocationManager::class.java)
         _access.value = WirelessAccess(
-            // Android ties Wi-Fi scan results to precise location on every version, with or without NEARBY_WIFI_DEVICES.
+            // Android ties Wi-Fi scan results to precise location on every version.
             wifiGranted = fine,
             wifiAsked = wifiAsked,
             bluetoothGranted = if (s) granted(Manifest.permission.BLUETOOTH_SCAN) && granted(Manifest.permission.BLUETOOTH_CONNECT) else fine,

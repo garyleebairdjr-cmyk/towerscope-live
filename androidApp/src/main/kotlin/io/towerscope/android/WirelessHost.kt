@@ -65,9 +65,6 @@ class WirelessHost(private val activity: ComponentActivity, private val platform
             w.bluetoothRequester = {
                 permissions.launch(
                     when {
-                        // One "Nearby devices" dialog covers all three.
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.NEARBY_WIFI_DEVICES)
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
                         else -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

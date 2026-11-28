@@ -133,11 +133,11 @@ class ScanThrottle(private val max: Int = 4, private val windowMs: Long = 120_00
 
     fun remaining(now: Long): Int { prune(now); return (max - starts.size).coerceAtLeast(0) }
 
-    /** Epoch ms when a scan may start; at or before [now] means now. */
+    /** Epoch ms when a scan may start, or 0 when one may start now. */
     fun nextAllowed(now: Long): Long {
         prune(now)
-        val byCount = if (starts.size < max) now else starts[starts.size - max] + windowMs
-        return maxOf(byCount, if (blockedUntil > now + windowMs) 0 else blockedUntil)
+        val byCount = if (starts.size < max) 0L else starts[starts.size - max] + windowMs
+        return maxOf(byCount, if (blockedUntil <= now || blockedUntil > now + windowMs) 0L else blockedUntil)
     }
 
     fun encode(): String = starts.joinToString(",")

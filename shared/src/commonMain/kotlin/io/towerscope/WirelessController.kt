@@ -210,7 +210,7 @@ class WirelessController(
         _wifi.update {
             it.copy(
                 throttled = throttled,
-                nextScanMs = if (throttled) throttle.nextAllowed(t) else t,
+                nextScanMs = if (throttled) throttle.nextAllowed(t) else 0,
                 scansLeft = throttle.remaining(t),
                 scanning = it.scanning && t - lastScanStart < 15_000,
             )
