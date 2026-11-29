@@ -6,7 +6,8 @@ under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/
 - **Source:** OpenCelliD's United States downloads (310 to 314), https://opencellid.org/downloads.php, taken on
   2026-11-28.
 - **Changes:** repacked into a compact format by `scripts/build_towers.py`. Positions are rounded to about 5 m,
-  ranges to 50 m and update times to the day; report counts stop at 1,000; some columns are left out.
+  ranges to 50 m and update times to the day; report counts stop at 1,000; some columns are left out, as are 2G and 3G cells
+  with only one report.
 - **Your rights:** the packed file is shared under the same license, CC BY-SA 4.0. You can extract, reuse and share
   it under those terms, with credit to OpenCelliD.
 

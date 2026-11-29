@@ -56,6 +56,8 @@ class OfflineTowersTest {
         row("GSM", 310, 260, 7, 1234, 47.4999, -122.5001), // the next tile down and left
         row("LTE", 310, 260, 1, 5, -33.9, 151.2),
         row("LTE", 310, 260, 1, 6, 52.0, 179.9),
+        row("UMTS", 310, 260, 7, 777, 47.61, -122.34, samples = 1), // one report: left out
+        row("LTE", 310, 410, 8, 888, 47.6, -122.3, samples = 1), // kept
         "broken,row",
         row("LTE", 310, 260, 1, 7, 0.0, 0.0),
     )
@@ -84,6 +86,8 @@ class OfflineTowersTest {
         assertNotNull(a.find(id(RadioType.LTE, 260, 1, 21527043)))
         assertNotNull(a.find(id(RadioType.WCDMA, 260, 7, 1234)))
         assertNull(a.find(id(RadioType.WCDMA, 260, 8, 1234)))
+        assertNull(a.find(id(RadioType.WCDMA, 260, 7, 777)))
+        assertNotNull(a.find(id(RadioType.LTE, 410, 8, 888)))
     }
 
     @Test

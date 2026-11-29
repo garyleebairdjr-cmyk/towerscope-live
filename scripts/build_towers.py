@@ -40,7 +40,7 @@ def zz(x):
 
 
 def read(paths):
-    cells, bad = {}, 0
+    cells, bad, few = {}, 0, 0
     for p in paths:
         with gzip.open(p, "rt", newline="") as f:
             for r in csv.reader(f):
@@ -57,9 +57,13 @@ def read(paths):
                 if not (math.isfinite(lat) and math.isfinite(lon) and -85 < lat < 85 and -180 <= lon < 180) or (lat == 0 and lon == 0) or min(key) < 0 or row[2] < 0 or row[3] < 0:
                     bad += 1
                     continue
+                # 2G and 3G cells reported only once are often junk.
+                if RADIOS[radio] not in ("LTE", "NR") and row[3] < 2:
+                    few += 1
+                    continue
                 if key not in cells or cells[key][4] < row[4]:
                     cells[key] = row
-    return cells, bad
+    return cells, bad, few
 
 
 def build(cells):
@@ -96,11 +100,11 @@ def build(cells):
 
 def main():
     out, paths = sys.argv[1], sys.argv[2:]
-    cells, bad = read(paths)
+    cells, bad, few = read(paths)
     data, nets, tiles, newest = build(cells)
     with open(out, "wb") as f:
         f.write(data)
-    print(f"{len(cells):,} cells, {nets} networks, {tiles} tiles, {bad} rows skipped, newest {time.strftime('%Y-%m-%d', time.gmtime(newest * 86400))}, {len(data) / 1e6:.2f} MB")
+    print(f"{len(cells):,} cells, {nets} networks, {tiles} tiles, {bad} rows skipped, {few} one-report 2G/3G cells left out, newest {time.strftime('%Y-%m-%d', time.gmtime(newest * 86400))}, {len(data) / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":
