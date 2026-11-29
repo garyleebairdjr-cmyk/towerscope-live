@@ -160,8 +160,6 @@ remembers which mode you used last. Both Android editions have it.
 
 *Network names and addresses are blacked out.*
 
-<!-- wireless screenshots -->
-
 What it can't do:
 
 - **Distances are estimates** from signal strength (a log-distance path-loss model). Walls, bodies and antennas
