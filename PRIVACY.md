@@ -49,7 +49,10 @@ All of this is removed when you uninstall the app or clear its storage in Androi
 
 ## Services the app talks to
 
-**OpenCelliD (optional).** If you add your own free OpenCelliD API key, the app sends the identifiers of
+**Towers in the app (Android).** US tower positions come with the app. They're looked up on your phone, and nothing
+is sent.
+
+**OpenCelliD (optional).** To get the latest towers, if you add your own free OpenCelliD API key, the app sends the identifiers of
 the cells your phone can hear (country and network codes, area code and cell ID) to opencellid.org to get
 the towers' positions. To list nearby towers, it also sends a square about 2 km across, centred on your
 position. Because it's centred on you, it reveals where you are. Nothing is sent to OpenCelliD unless you

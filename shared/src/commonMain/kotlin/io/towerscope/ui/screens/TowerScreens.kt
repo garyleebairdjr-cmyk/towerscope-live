@@ -25,6 +25,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ fun TowersScreen(controller: AppController, nav: Navigator) {
     val nearby by controller.nearby.collectAsState()
     val fix by controller.fix.collectAsState()
     val settings by controller.settings.collectAsState()
+    val offlineHere by controller.offlineHere.collectAsState()
     val live = rememberLiveAnalysis(controller)
     // Where the phone can't report cells (iPhone), start on the database list, which is the useful one.
     val cellsReadable = controller.snapshot.value?.capabilities?.canReadCells != false &&
@@ -115,16 +117,17 @@ fun TowersScreen(controller: AppController, nav: Navigator) {
                     }
                 }
             }
+            if (live.all.any { it.tower?.source?.startsWith("OpenCelliD") == true }) TowerDataCredit(controller)
             if (serving.isNotEmpty()) SwitchTowerCard(controller)
         } else {
             when {
-                nearby.needsKey || !settings.hasApiKey -> ApiKeyPrompt { nav.push(Route.Settings) }
+                nearby.needsKey || !settings.hasApiKey && !offlineHere -> ApiKeyPrompt { nav.push(Route.Settings) }
                 fix == null -> InfoNote("Waiting for a GPS fix to search the area.", icon = Icons.Rounded.Info)
                 else -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${nearby.towers.size} cells within ~${if (settings.units == UnitSystem.METRIC) "1 km" else "0.6 mi"}", fontSize = 15.sp, color = Palette.Text, fontWeight = FontWeight.Medium)
-                            Text("OpenCelliD · sorted by distance", fontSize = 12.sp, color = Palette.TextFaint)
+                            Text("OpenCelliD · nearest first", fontSize = 12.sp, color = Palette.TextFaint)
                         }
                         if (nearby.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         else IconButton(onClick = { controller.refreshNearby() }) { Icon(Icons.Rounded.Refresh, "Refresh", tint = Palette.TextDim) }
@@ -134,6 +137,11 @@ fun TowersScreen(controller: AppController, nav: Navigator) {
                     val seenKeys = live.all.map { it.obs.identity.key }.toSet()
                     val sorted = remember(nearby.towers, fix) {
                         nearby.towers.map { it to Geo.distanceM(fix!!.lat, fix!!.lon, it.location.lat, it.location.lon) }.sortedBy { it.second }
+                    }
+                    if (sorted.isNotEmpty()) TowerDataCredit(controller)
+                    if (!settings.hasApiKey) Column {
+                        InfoNote("These towers came with the app. Add a free OpenCelliD key to get the latest towers and positions.", icon = Icons.Rounded.Key)
+                        TextButton(onClick = { nav.push(Route.Settings) }) { Text("Add a free key") }
                     }
                     if (sorted.isEmpty() && !nearby.loading) InfoNote("The database has no towers recorded within this area.")
                     GlassCard(Modifier.fillMaxWidth()) {
@@ -251,7 +259,7 @@ private fun lookupStatus(l: TowerLookup?, a: CellAnalysis): String? = when (l) {
     TowerLookup.Loading -> "Looking up tower position…"
     TowerLookup.NotFound -> a.tower?.siblingSector?.let {
         "This sector isn't in OpenCelliD, so the position comes from sector $it of the same tower. Treat it as rough."
-    } ?: "Tower not in OpenCelliD yet — using radio-based distance estimates"
+    } ?: "This tower isn't in the tower data, so distance comes from radio measurements"
     is TowerLookup.Found -> if (a.tower != null && Analyzer.isWeakPosition(a.tower) && a.bestDistance?.method == DistanceMethod.TIMING_ADVANCE)
         "OpenCelliD has only a rough position for this tower, so the distance shown is from timing advance."
     else null
@@ -369,6 +377,8 @@ fun CellDetailScreen(controller: AppController, nav: Navigator, key: String) {
             }
         }
 
+        if (a.tower?.source?.startsWith("OpenCelliD") == true) TowerDataCredit(controller)
+
         // ---- Throughput ---------------------------------------------------------------
         a.throughput?.let { t ->
             TileRow {
@@ -483,6 +493,7 @@ fun DatabaseTowerScreen(controller: AppController, tower: DatabaseTower) {
     val bearing = fix?.let { Geo.bearingDeg(it.lat, it.lon, tower.location.lat, tower.location.lon) }
 
     ScreenColumn {
+        TowerDataCredit(controller)
         GlassCard(Modifier.fillMaxWidth(), accent = Palette.radio(id.radio)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioBadge(id.radio, "${id.radio.generation} ${id.radio.label}")

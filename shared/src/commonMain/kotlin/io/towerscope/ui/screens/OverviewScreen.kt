@@ -73,6 +73,7 @@ fun OverviewScreen(controller: AppController, nav: Navigator) {
     val heading by controller.heading.collectAsState()
     val declination by controller.declination.collectAsState()
     val settings by controller.settings.collectAsState()
+    val offlineHere by controller.offlineHere.collectAsState()
     val nearby by controller.nearby.collectAsState()
     val radioError by controller.radioError.collectAsState()
     val live = rememberLiveAnalysis(controller)
@@ -178,7 +179,7 @@ fun OverviewScreen(controller: AppController, nav: Navigator) {
                     when {
                         nearest != null -> "This is the nearest tower in the OpenCelliD database. It may not be the one your phone is using: " +
                             "iPhones don't tell apps which tower that is."
-                        !settings.hasApiKey -> "Add a free OpenCelliD key in Settings to see the towers recorded near you."
+                        !settings.hasApiKey && !offlineHere -> "Add a free OpenCelliD key in Settings to see the towers recorded near you."
                         fix == null -> "Waiting for your location."
                         else -> "No towers are recorded in OpenCelliD within about a kilometre of you."
                     },
@@ -187,13 +188,14 @@ fun OverviewScreen(controller: AppController, nav: Navigator) {
             }
             if (serving != null && serving.bearingDeg == null && best != null && best.method != DistanceMethod.GPS_DATABASE) {
                 Text(
-                    if (settings.hasApiKey) "Dashed ring: distance known, direction unknown (tower not in database yet)."
+                    if (settings.hasApiKey || offlineHere) "Dashed ring: distance known, direction unknown (tower not in database yet)."
                     else "Dashed ring: distance known, direction unknown. Add a free OpenCelliD key in Settings to pinpoint the tower.",
                     fontSize = 11.sp, color = Palette.TextFaint,
                 )
             }
         }
 
+        if (serving?.tower?.source?.startsWith("OpenCelliD") == true || nearest != null) TowerDataCredit(controller)
         radioError?.let { InfoNote("Radio error: $it", color = Palette.Red, icon = Icons.Rounded.Warning) }
         snapshot?.capabilities?.limitationNote?.let { InfoNote(it, icon = Icons.Rounded.Info) }
         if (net?.transport == Transport.WIFI) {

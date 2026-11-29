@@ -31,6 +31,7 @@ import io.towerscope.data.UnitSystem
 import io.towerscope.data.SpeedTester
 import io.towerscope.data.NoServiceRecord
 import io.towerscope.data.NoServiceWatch
+import io.towerscope.data.OfflineTowers
 import io.towerscope.data.RetryBackoff
 import io.towerscope.data.TextFile
 import io.towerscope.data.TowerCache
@@ -173,6 +174,7 @@ class AppController(val platform: PlatformServices) {
             historyLoaded = true
         }
         scope.launch { loadTowerCache() }
+        scope.launch { openOfflineTowers() }
         scope.launch {
             permissions.map { it.coreGranted }.distinctUntilChanged().collect { granted ->
                 if (granted && (started || backgroundActive)) startSensors()
@@ -366,6 +368,50 @@ class AppController(val platform: PlatformServices) {
     val rememberedTowers: StateFlow<Int> = _rememberedTowers.asStateFlow()
     val canRememberTowers: Boolean get() = cacheFile != null
 
+    private var offline: OfflineTowers? = null
+    private var offlineReady = false
+    private var offlineArea: OfflineTowers.Area? = null
+    private var offlineJob: Job? = null
+    private var firstLookupMs: Long? = null
+    private val _offlineHere = MutableStateFlow(false)
+    /** The towers that come with the app cover this place, so no key is needed. */
+    val offlineHere: StateFlow<Boolean> = _offlineHere.asStateFlow()
+    private val _offlineDay = MutableStateFlow<Int?>(null)
+    /** How new the towers that come with the app are, in days since 1970. */
+    val offlineDay: StateFlow<Int?> = _offlineDay.asStateFlow()
+
+    private suspend fun openOfflineTowers() {
+        offline = withContext(Dispatchers.Default) { platform.openTowerPack()?.let { OfflineTowers.open(it) } }
+        offlineReady = true
+        _offlineDay.value = offline?.newestDay
+        _fix.value?.let { loadOfflineArea(it) }
+        _snapshot.value?.let { resolveTowers(it) }
+    }
+
+    private fun loadOfflineArea(f: GeoFix) {
+        val pack = offline ?: return
+        if (offlineArea?.let { pack.holds(it, f.lat, f.lon) } == true || offlineJob?.isActive == true) return
+        offlineJob = scope.launch {
+            val area = withContext(Dispatchers.Default) { pack.around(f.lat, f.lon) }
+            offlineArea = area
+            _offlineHere.value = area.covered
+            // Answers given without it ("add a key", "not found") may now be better ones.
+            _lookups.update { m -> m.filterValues { it is TowerLookup.Found || it == TowerLookup.Loading } }
+            lastNearbyFix = null
+            searchNearby(f, force = false)
+            _snapshot.value?.let { resolveTowers(it) }
+        }
+    }
+
+    /** True while it's worth holding a lookup back: the towers in the app may answer it once the position is known. */
+    private fun waitForOffline(): Boolean {
+        if (!offlineReady || offlineJob?.isActive == true) return true
+        if (offline == null || offlineArea != null) return false
+        val now = platform.nowMs()
+        val first = firstLookupMs ?: now.also { firstLookupMs = it }
+        return now - first < OFFLINE_WAIT_MS
+    }
+
     private suspend fun loadTowerCache() {
         val file = cacheFile
         if (file != null) {
@@ -422,20 +468,26 @@ class AppController(val platform: PlatformServices) {
         val key = cell.identity.key
         val existing = _lookups.value[key]
         val apiKey = _settings.value.openCellIdKey
+        if (existing == TowerLookup.Loading || waitForOffline()) return
+        // What comes with the app shows at once. With a key, the latest answer then replaces it.
+        val included = offlineArea?.find(cell.identity)?.let { TowerLookup.Found(it) }
+        if (included != null && existing !is TowerLookup.Found) _lookups.update { it + (key to included) }
         if (apiKey.isBlank()) {
-            if (existing == null || existing is TowerLookup.Failed) _lookups.update { it + (key to TowerLookup.NoApiKey) }
+            if (included != null) return
+            val none = if (offlineArea?.covered == true) TowerLookup.NotFound else TowerLookup.NoApiKey
+            if (existing == null || existing is TowerLookup.Failed || existing == TowerLookup.NoApiKey) _lookups.update { it + (key to none) }
             return
         }
-        if (existing == TowerLookup.Loading) return
         if (!cacheLoaded) return // a moment after start; the saved answers are on their way
         val now = platform.nowMs()
         towerCache.cell(key, now)?.let { known ->
-            if (known != existing) _lookups.update { it + (key to known) }
+            val best = if (known is TowerLookup.Found) known else included ?: known
+            if (best != existing) _lookups.update { it + (key to best) }
             return
         }
         if (failedRecently(key) || !lookupsInFlight.add(key)) return
         // An answer already on screen stays there while it is checked again.
-        if (existing !is TowerLookup.Found && existing != TowerLookup.NotFound) _lookups.update { it + (key to TowerLookup.Loading) }
+        if (included == null && existing !is TowerLookup.Found && existing != TowerLookup.NotFound) _lookups.update { it + (key to TowerLookup.Loading) }
         scope.launch {
             try {
                 val result = towerDb.lookup(cell.identity, apiKey)
@@ -444,7 +496,8 @@ class AppController(val platform: PlatformServices) {
                 if (result is TowerLookup.Failed) failureTimes[key] = platform.nowMs()
                 if (towerCache.put(key, result, platform.nowMs())) towerCacheChanged()
                 val shown = _lookups.value[key]
-                val keepOld = result is TowerLookup.Failed && shown is TowerLookup.Found
+                val keepOld = result is TowerLookup.Failed && shown is TowerLookup.Found ||
+                    result == TowerLookup.NotFound && included != null
                 if (!keepOld) _lookups.update { it + (key to result) }
             } finally {
                 lookupsInFlight.remove(key)
@@ -461,6 +514,8 @@ class AppController(val platform: PlatformServices) {
 
     private fun onFix(f: GeoFix) {
         _fix.value = f
+        loadOfflineArea(f)
+        if (offlineJob?.isActive == true || !offlineReady) return
         if (_nearby.value.loading || !nearbyBackoff.ready(platform.nowMs())) return
         val last = lastNearbyFix
         if (nearbyBackoff.failing || last == null || Geo.distanceM(last.lat, last.lon, f.lat, f.lon) > NEARBY_MOVE_M) searchNearby(f, force = false)
@@ -474,6 +529,14 @@ class AppController(val platform: PlatformServices) {
 
     private fun searchNearby(f: GeoFix, force: Boolean) {
         val key = _settings.value.openCellIdKey
+        val area = offlineArea
+        val included = if (area?.covered == true && offline?.holds(area, f.lat, f.lon) == true) area.near(f.lat, f.lon, OFFLINE_NEAR_M, OFFLINE_NEAR_MAX) else null
+        if (key.isBlank() && included != null) {
+            lastNearbyFix = f
+            nearbyBackoff.reset()
+            _nearby.value = NearbyState(towers = included, centerLat = f.lat, centerLon = f.lon)
+            return
+        }
         if (key.isBlank()) {
             _nearby.value = NearbyState(error = null, needsKey = true)
             return
@@ -485,7 +548,8 @@ class AppController(val platform: PlatformServices) {
             return
         }
         lastNearbyFix = f
-        _nearby.update { it.copy(loading = true, needsKey = false) }
+        // Until the search answers, what comes with the app; a list already fetched for here stays.
+        _nearby.update { it.copy(towers = if (force && it.towers.isNotEmpty()) it.towers else included ?: it.towers, loading = true, needsKey = false) }
         nearbyJob?.cancel()
         nearbyJob = scope.launch {
             val found = towerDb.nearby(f.lat, f.lon, key)
@@ -698,6 +762,11 @@ class AppController(val platform: PlatformServices) {
         const val MAX_HISTORY = 600
         /** A search covers about 1 km each way, so it holds until the person has moved this far. */
         const val NEARBY_MOVE_M = 400.0
+        /** Matches the online search: its square reaches 1 km each way, 1.4 km at the corners. */
+        const val OFFLINE_NEAR_M = 1_200.0
+        const val OFFLINE_NEAR_MAX = 60
+        /** How long to wait for a position before asking online instead. */
+        const val OFFLINE_WAIT_MS = 20_000L
         const val STALE_HOLD_MS = 15_000L
         const val FAST_INTERVAL_MS = 1_000L
         /** History keeps about one reading a minute, so the radio needn't be read often with the app closed. */

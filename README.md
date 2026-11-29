@@ -141,6 +141,11 @@ shows the best distance estimate in both miles and kilometres.
 
 ## Tower database (OpenCelliD key)
 
+On Android, US towers come with the app, so the app works there without a key: lookups happen on the phone and nothing is
+sent. The data is from [OpenCelliD](https://opencellid.org)'s country downloads, which cover towers reported in the
+last 18 months, under CC BY-SA 4.0 (see [DATA-LICENSE.md](DATA-LICENSE.md)). A free key is still worth adding, to get the
+latest towers and positions; with one, the app also asks OpenCelliD. Outside the US, and on iPhone, you need one.
+
 Phones report *which* cell they're using, but not *where* the tower is. To get tower positions, TowerScope
 looks them up in [OpenCelliD](https://opencellid.org). A key is free:
 

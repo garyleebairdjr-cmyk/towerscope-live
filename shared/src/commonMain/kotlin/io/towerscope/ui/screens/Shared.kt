@@ -1,5 +1,6 @@
 package io.towerscope.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -186,4 +187,23 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, subtitle: String? 
         io.towerscope.ui.components.SectionHeader(title, subtitle = subtitle, modifier = Modifier)
         content()
     }
+}
+
+/** The credit CC BY-SA 4.0 asks for, on every screen that shows tower positions. */
+@Composable
+fun TowerDataCredit(controller: AppController) {
+    androidx.compose.foundation.layout.FlowRow {
+        Text("Cell tower data from ", fontSize = 11.sp, color = Palette.TextFaint)
+        CreditLink("OpenCelliD") { controller.openUrl("https://opencellid.org") }
+        Text(", licensed under ", fontSize = 11.sp, color = Palette.TextFaint)
+        CreditLink("CC BY-SA 4.0") { controller.openUrl("https://creativecommons.org/licenses/by-sa/4.0/") }
+    }
+}
+
+@Composable
+private fun CreditLink(text: String, onClick: () -> Unit) {
+    Text(
+        text, fontSize = 11.sp, color = Palette.Cyan,
+        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+    )
 }

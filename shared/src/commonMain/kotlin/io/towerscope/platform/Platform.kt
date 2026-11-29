@@ -55,6 +55,9 @@ interface PlatformServices {
     /** Where long-term history is kept. Platforms with a file system should override this. */
     val historyFile: io.towerscope.data.HistoryFile get() = io.towerscope.data.KeyValueHistoryFile(store)
 
+    /** Tower positions that come with the app, or null where there are none. Opened off the main thread. */
+    fun openTowerPack(): io.towerscope.data.PackFile? = null
+
     /** Where tower positions can be saved between runs, never backed up; null where that isn't offered. */
     val towerCacheFile: io.towerscope.data.TextFile? get() = null
 

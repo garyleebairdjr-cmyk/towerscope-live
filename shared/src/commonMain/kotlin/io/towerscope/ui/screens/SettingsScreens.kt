@@ -53,7 +53,16 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
 
     ScreenColumn {
         GlassCard(Modifier.fillMaxWidth()) {
-            SectionHeader("Tower database", subtitle = "OpenCelliD API key — stored only on this device")
+            SectionHeader("Tower database", subtitle = "OpenCelliD API key, stored only on this device")
+            val offlineDay by controller.offlineDay.collectAsState()
+            offlineDay?.let {
+                Text(
+                    "US towers come with the app (data to ${io.towerscope.data.HistoryCsv.utcIso(it * 86_400_000L).take(10)}), so it works there without a key. " +
+                        "We suggest adding a free one anyway to get the latest towers. Outside the US you need one.",
+                    fontSize = 12.sp, color = Palette.TextDim, lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = keyDraft,
                 onValueChange = { keyDraft = it.trim() },
@@ -180,7 +189,7 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
             SectionHeader("About")
             KeyValueRow("App", "TowerScope Live " + (controller.platform.appVersion ?: ""))
             Divider(); KeyValueRow("Edition", io.towerscope.platform.FeatureFlags.current.editionLabel)
-            Divider(); KeyValueRow("Tower data", "OpenCelliD (CC BY-SA 4.0)")
+            Divider(); KeyValueRow("Tower data", "OpenCelliD (CC BY-SA 4.0)", hint = "The copy in the app is repacked, with positions rounded to about 5 m and ranges to 50 m")
             Divider(); KeyValueRow("Speed test", "speed.cloudflare.com")
             Spacer(Modifier.height(6.dp))
             Text(

@@ -47,7 +47,7 @@ It follows the Play edition's privacy rules and price. The details are in [IOS.m
 | App name on your phone | TowerScope Live | TowerScope Live (Open Source) | TowerScope Live |
 | Identifies the tower you're connected to | Yes | Yes | No, iOS doesn't allow it |
 | Live signal strength and charts | Yes | Yes | No, iOS doesn't allow it |
-| Nearby towers from OpenCelliD | Yes | Yes | Yes |
+| Nearby towers from OpenCelliD | US towers come with the app; a free key adds the latest, and is needed elsewhere | US towers come with the app; a free key adds the latest, and is needed elsewhere | Yes, with a free key |
 | Distance and direction | To your serving tower | To your serving tower | To the nearest known tower |
 | Speed test | Yes | Yes | Yes |
 | Location | Precise, only while the app is open | Precise, only while the app is open (unless you turn on background recording) | Precise, only while the app is open |
