@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and later. backup_rules.xml covers Android 10 and 11; keep the two in step. -->
 <data-extraction-rules>
+    <!-- The Wi-Fi vault sits in no_backup, which Android never backs up; listed again here to be explicit. -->
     <!-- The OpenCelliD key (in towerscope.xml) stays on this device only. -->
     <!-- History stays on this device unless the person opts in; then it is history-backup.tsv, which is backed up. -->
     <cloud-backup>
@@ -8,11 +9,13 @@
         <exclude domain="file" path="history.tsv" />
         <exclude domain="file" path="history.tsv.tmp" />
         <exclude domain="file" path="history-backup.tsv.tmp" />
+        <exclude domain="root" path="no_backup/wifi-vault.bin" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="towerscope.xml" />
         <exclude domain="file" path="history.tsv" />
         <exclude domain="file" path="history.tsv.tmp" />
         <exclude domain="file" path="history-backup.tsv.tmp" />
+        <exclude domain="root" path="no_backup/wifi-vault.bin" />
     </device-transfer>
 </data-extraction-rules>

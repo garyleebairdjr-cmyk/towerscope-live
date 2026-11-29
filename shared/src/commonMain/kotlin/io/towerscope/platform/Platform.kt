@@ -67,6 +67,9 @@ interface PlatformServices {
     /** One-time unlock (Play edition), or null where the app is free. */
     val license: io.towerscope.license.LicenseManager? get() = null
 
+    /** Wi-Fi and Bluetooth mode, or null where the OS doesn't allow it (iPhone). */
+    val wireless: WirelessServices? get() = null
+
     /** Offers [content] as a file to share or save. Returns false when this platform can't. */
     fun shareFile(fileName: String, mimeType: String, content: String): Boolean = false
 

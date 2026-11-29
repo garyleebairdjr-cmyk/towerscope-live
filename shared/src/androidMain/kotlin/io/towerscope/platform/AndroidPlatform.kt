@@ -47,6 +47,8 @@ class AndroidPlatform(context: Context) : PlatformServices {
 
     override val permissions = PermissionGate()
 
+    override val wireless = AndroidWireless(app)
+
     override val device = DeviceInfo(
         platform = PlatformKind.ANDROID,
         manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() },

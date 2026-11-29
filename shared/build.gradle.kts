@@ -40,6 +40,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.core.ktx)
+            implementation(libs.zxing.core) // Wi-Fi QR codes, read and drawn on the phone
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

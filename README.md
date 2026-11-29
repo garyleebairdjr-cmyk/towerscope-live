@@ -13,7 +13,8 @@
 A cellular-tower analyzer for Android, plus a reduced iOS version. It finds the tower you're connected to,
 shows live signal measurements, and works out distance, bearing, RF path geometry and expected up/down
 speeds from what the phone reports. It also includes a speed test, so you can compare the predicted speed
-with the measured one.
+with the measured one. On Android, **Wireless mode** does the same kind of thing for nearby Wi-Fi networks and
+Bluetooth devices.
 
 <a href="https://garyleebairdjr-cmyk.github.io/towerscope-live/video/"><img src="docs/video/poster.png" width="640" alt="TowerScope Live: a 43-second video tour. Click to play."></a>
 
@@ -112,6 +113,10 @@ Everything in this table is on Android. The **iPhone** column says what Apple al
 | **Find best spot** | Walk around and compare a 4-second signal average at each place. Save spots and they're ranked automatically, and the phone vibrates at a new best. | No |
 | **Better signal guide** | Plain-language explanations of what actually improves reception, by roughly how much, and which popular tricks don't work. | Yes |
 | **Speed** | Ping/jitter, then 4-stream download and 3-stream upload against `speed.cloudflare.com`. Shows a live gauge, a throughput chart, and measured vs radio-model vs Android estimate. Asks before using mobile data. | Yes, without the radio-model prediction |
+| **Wireless: Wi-Fi** | Nearby access points with signal, band, channel, security, maker (from a list in the app) and estimated distance. Hidden networks are listed as "Hidden network"; the app doesn't try to reveal their names. Shows when Android will allow the next scan. | No |
+| **Wireless: Bluetooth** | Nearby Classic and BLE devices with name, type, maker, signal and estimated distance. | No |
+| **Wireless: Find** | Pick a network or device and turn in a circle. An arrow points toward the strongest signal, and a meter shows hotter or colder. Approximate, and you can sweep again any time. | No |
+| **Wireless: Wi-Fi vault** | Keep Wi-Fi names and passwords you enter or import from a QR code, encrypted behind your fingerprint, face or screen lock, and show one as a QR code. Never backed up or exported. | No |
 | **First start** | Explains location (and the optional phone permission) before Android asks; nothing is requested until you tap **Continue**. **Not now** keeps the speed test usable. | Yes, location only |
 | **Editions** | Open source: free, with optional history, CSV export and background recording. Google Play: 7-day trial, then a one-time $1.99 unlock, no history. See [EDITIONS.md](EDITIONS.md). | App Store: 7-day trial, then a one-time $1.99 unlock |
 
@@ -138,6 +143,28 @@ and handset transmit power.
 **Units:** distances are shown in miles/feet or kilometres/metres. The default follows the phone's
 region (miles in the US, UK, Liberia and Myanmar), and can be changed in Settings. Cell detail always
 shows the best distance estimate in both miles and kilometres.
+
+## Wireless mode (Android)
+
+Tap **Wireless** at the top of the main screens to switch from cell towers to Wi-Fi and Bluetooth. The app
+remembers which mode you used last. Both Android editions have it.
+
+<!-- wireless screenshots -->
+
+What it can't do:
+
+- **Distances are estimates** from signal strength (a log-distance path-loss model). Walls, bodies and antennas
+  can easily make them wrong by a factor of two or more. Calibrate them in **Settings**, or stand a metre from a
+  device and tap **Calibrate**.
+- **Wi-Fi scans are limited by Android** to about 4 every 2 minutes. The app shows when the next one is possible.
+  The network you're connected to updates continuously.
+- **Find mode is approximate.** It relies on your body shading the phone as you turn, and indoors the strongest
+  signal may be a reflection. Networks you aren't connected to, and Classic Bluetooth devices, report slowly, so
+  you face four ways and measure each.
+- **Bluetooth addresses change.** Many phones and tags switch address every few minutes, so one device can appear
+  twice. Android also leaves out some location beacons, because the app promises not to use Bluetooth for location.
+- **The vault can't read passwords Android has saved**, and entries can't be recovered if you delete them,
+  uninstall the app or remove your screen lock.
 
 ## Tower database (OpenCelliD key)
 
@@ -254,6 +281,9 @@ The app explains its permissions on its own screen first. Android only asks afte
 | `ACCESS_FINE_LOCATION` | Both | Required by Android to return cell identities; also used for GPS distance and bearing |
 | `ACCESS_COARSE_LOCATION` | Both | Requested alongside precise location, as Android requires |
 | `READ_PHONE_STATE` | Both, optional | 5G NSA detection, data network type, carrier-aggregation bandwidths. Never the phone number, calls or contacts |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` | Both | Wireless mode: the Wi-Fi list (which also needs precise location) |
+| `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | Both, optional | Wireless mode: the Bluetooth list. Never used for location. `BLUETOOTH` and `BLUETOOTH_ADMIN` on Android 11 and older |
+| `USE_BIOMETRIC` | Both | Unlocking the Wi-Fi vault |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Both | Tower lookups, speed test, transport detection |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS` | Open source only | Optional recording with the app closed, always with a notification |
 | `com.android.vending.BILLING` | Play only | The one-time unlock |

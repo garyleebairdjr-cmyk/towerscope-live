@@ -27,10 +27,13 @@ The app explains each permission on its own screen first, and Android only asks 
 
 | Permission | What it's used for |
 |---|---|
-| Location (precise) | Android only tells an app which cell tower the phone is connected to when the app has precise location. TowerScope also uses your position to work out the distance and direction to the tower. Used only while the app is open. |
+| Location (precise) | Android only tells an app which cell tower the phone is connected to when the app has precise location. TowerScope also uses your position to work out the distance and direction to the tower. Android also requires it before it lets any app list nearby Wi-Fi networks. Used only while the app is open. |
 | Phone (`READ_PHONE_STATE`) | Optional. Android's dialog calls this "make and manage phone calls", but TowerScope only reads the network type (for example LTE or 5G), whether 5G is active, and carrier-aggregation bandwidths. It is never used to read your phone number, calls, contacts or call log, and never to identify you. The app works without it, with fewer details. |
 | Internet and network state | Tower lookups (if you add an OpenCelliD key), speed tests you start, and telling Wi-Fi from mobile data. |
 | Google Play billing | The one-time unlock described below. |
+| Wi-Fi state (`ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`) | Wireless mode only. Lists nearby Wi-Fi networks, asks Android for a fresh scan, and reads the signal of the network you're connected to. The app never connects to, changes or disconnects a network. Android doesn't show a prompt for these. |
+| Nearby devices / Bluetooth (`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`) | Wireless mode only. Lists nearby Bluetooth devices and their signal strength, and reads a device's name and type when it shares them. The app never pairs with or connects to a device. Declared to Android as never used for location, which also makes Android leave out some location beacons. Asked for only when you open the Bluetooth list. On Android 11 and older, Bluetooth scanning uses the older Bluetooth permissions and location instead. |
+| Biometric or device unlock (`USE_BIOMETRIC`) | Wireless mode only. Protects the Wi-Fi vault so saved passwords can only be viewed after you unlock. |
 
 The Play edition does **not** request background location, does not run a background service, and does
 not keep long-term location history.
@@ -66,6 +69,42 @@ mobile data, the app asks before it starts, because a test can use a fair amount
 
 **Google Play or the App Store.** The store you got the app from handles installing and updating it, and
 the one-time purchase.
+
+## Wi-Fi and Bluetooth scanning
+
+Wireless mode is on Android only. It can list nearby Wi-Fi networks (including hidden networks, which appear without a name) and
+nearby Bluetooth devices, estimate how far away they are, and point you toward one.
+
+- Network and device details, such as names, hardware addresses and signal strength, are processed on your
+  phone only.
+- They are kept in memory while you use Wireless mode and are not stored, unless you type one into the Wi-Fi
+  vault yourself.
+- The maker of a device is looked up in a list built into the app, not online.
+- The app does save your Wireless mode settings and the times of its recent Wi-Fi scans (times only), so it
+  can keep to Android's scan limit.
+- They are never uploaded, shared or sent anywhere.
+- The app does not try to reveal the names of hidden networks.
+- Scanning happens only while the app is open on your screen. It never scans in the background.
+
+## Wi-Fi vault
+
+The Wi-Fi vault lets you keep a list of network names (SSIDs) and passwords for your own reference.
+
+- You add entries yourself, by typing them in or by importing a Wi-Fi QR code from a photo you take, a picture
+  you choose or text you paste. The app has no access to the
+  Wi-Fi passwords Android has already saved on your phone.
+- The app has no camera permission. **Take photo** opens your camera app; the photo it hands back is deleted
+  after the code is read. Your camera app may have its own settings about keeping copies. **Choose picture**
+  gives the app only the picture you pick.
+- Entries are stored only on your phone, encrypted with a key held in Android Keystore.
+- Opening the vault requires your fingerprint, face or device unlock. It locks again when you leave it, and
+  after 4 minutes. While it's open, Android blocks screenshots of it.
+- Vault entries are never uploaded, shared, synced, included in Android's cloud backup, written to logs or
+  included in any export.
+- If you choose to share an entry as a QR code, the code is shown on your screen only. Nothing is sent.
+- Deleting an entry removes it permanently. Clearing the app's storage or uninstalling the app removes the
+  whole vault. Removing your phone's screen lock makes Android destroy the vault's key. None of these can be
+  undone.
 
 ## Free trial and the one-time unlock
 

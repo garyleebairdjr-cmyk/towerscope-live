@@ -175,6 +175,24 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
             Text("Android may throttle cell updates; faster intervals use more battery.", fontSize = 11.sp, color = Palette.TextFaint)
         }
 
+        if (controller.wireless != null) GlassCard(Modifier.fillMaxWidth()) {
+            val pl = settings.pathLoss
+            SectionHeader("Wi-Fi and Bluetooth distance", subtitle = "Calibrates the estimates in Wireless mode")
+            SliderSetting(
+                "Surroundings", pl.exponent.fmt(1), pl.exponent.toFloat(), 1.8f..5.0f,
+                hint = "Path-loss exponent. 2 is open air, 3 a typical home, 4 or more many walls",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(exponent = kotlin.math.round(v * 10.0) / 10.0)) } }
+            SliderSetting(
+                "Wi-Fi at 1 metre (3.3 ft)", "${pl.wifiRefDbm.fmt(0)} dBm", pl.wifiRefDbm.toFloat(), -70f..-20f,
+                hint = "2.4 GHz signal one metre from an access point; 5 and 6 GHz are adjusted from it",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(wifiRefDbm = kotlin.math.round(v.toDouble()))) } }
+            SliderSetting(
+                "Bluetooth at 1 metre (3.3 ft)", "${pl.btRefDbm.fmt(0)} dBm", pl.btRefDbm.toFloat(), -90f..-35f,
+                hint = "Or open a network or device, stand one metre from it, and tap Calibrate",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(btRefDbm = kotlin.math.round(v.toDouble()))) } }
+            TextButton(onClick = { controller.updateSettings { it.copy(pathLoss = io.towerscope.calc.PathLossSettings()) } }) { Text("Reset to defaults") }
+        }
+
         controller.license?.let { UnlockCard(it, controller.platform.nowMs()) }
 
         if (io.towerscope.platform.FeatureFlags.current.allowHistoryLogging) GlassCard(Modifier.fillMaxWidth()) {

@@ -50,6 +50,7 @@ It follows the Play edition's privacy rules and price. The details are in [IOS.m
 | Nearby towers from OpenCelliD | US towers come with the app; a free key adds the latest, and is needed elsewhere | US towers come with the app; a free key adds the latest, and is needed elsewhere | Yes, with a free key |
 | Distance and direction | To your serving tower | To your serving tower | To the nearest known tower |
 | Speed test | Yes | Yes | Yes |
+| Wireless mode: Wi-Fi and Bluetooth lists, Find mode, Wi-Fi vault | Yes, only while the app is open | Yes, only while the app is open | Not available |
 | Location | Precise, only while the app is open | Precise, only while the app is open (unless you turn on background recording) | Precise, only while the app is open |
 | Background recording | Not available | Optional, off by default, with a notification while it runs | Not available |
 | Long-term history | Not available | Optional, off by default, up to 90 days on the phone | Not available |
@@ -75,6 +76,37 @@ closed, but only when you turn on background recording, which shows a notificati
 Both editions ask for the phone permission (`READ_PHONE_STATE`), and it's optional in both. Android needs it
 for the network type, whether 5G is active, and carrier-aggregation bandwidths. Android's dialog calls it "make and manage phone calls", but
 TowerScope never uses it to read your number, calls or contacts, and it works without it, with fewer details.
+
+## Wireless mode
+
+Both Android editions have the same Wireless mode. It scans only while one of its screens is open, and never
+in the background, including while the open-source edition records cell history. Nothing it finds is uploaded,
+saved to history or exported.
+
+| Permission | Why | When Android asks |
+|---|---|---|
+| `ACCESS_FINE_LOCATION` | Android won't list Wi-Fi networks without it, on any version | Already asked for cell towers |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` | Reading the Wi-Fi list and asking for a scan | No prompt |
+| `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT` | Listing Bluetooth devices and reading their names and types, Android 12 and newer | When you open the Bluetooth list |
+| `BLUETOOTH`, `BLUETOOTH_ADMIN` | The same, on Android 11 and older only | Uses location instead |
+| `USE_BIOMETRIC` | Unlocking the Wi-Fi vault | No prompt |
+
+`NEARBY_WIFI_DEVICES` isn't requested: Android still requires precise location for the Wi-Fi list, so it
+would add nothing. `CAMERA` isn't either: QR codes are read from a photo, a picture you choose or pasted text.
+
+### Play Data safety notes
+
+For the Data safety form in Play Console. Google counts data as collected only when it leaves the phone.
+
+| Data | Collected | Shared | Notes |
+|---|---|---|---|
+| Nearby Wi-Fi networks (names, addresses, signal) | No | No | Processed on the phone and kept in memory only |
+| Nearby Bluetooth devices (names, addresses, signal) | No | No | Processed on the phone and kept in memory only; `neverForLocation` |
+| Wi-Fi vault (network names and passwords) | No | No | Entered by the user or imported from a QR code. On the phone only, encrypted with Android Keystore, left out of backups, exports and logs |
+| Biometrics | No | No | Android checks the fingerprint or face; the app only learns that the phone was unlocked |
+
+These rows cover Wireless mode only. Tower lookups with an OpenCelliD key can send your position; see
+[PRIVACY.md](PRIVACY.md).
 
 ## Privacy
 
