@@ -1,7 +1,11 @@
 package io.towerscope
 
 import io.towerscope.calc.Analyzer
+import io.towerscope.calc.BusyCell
+import io.towerscope.calc.BusyCells
+import io.towerscope.calc.BusyLevel
 import io.towerscope.calc.CellAnalysis
+import io.towerscope.calc.DayPeriod
 import io.towerscope.calc.Advice
 import io.towerscope.calc.DeviceConditions
 import io.towerscope.calc.DiagnosticInput
@@ -129,6 +133,9 @@ class AppController(val platform: PlatformServices) {
     private val _longHistory = MutableStateFlow<List<HistoryRecord>>(emptyList())
     /** On-phone history of signal readings and speed tests (up to 90 days), oldest first. */
     val longHistory: StateFlow<List<HistoryRecord>> = _longHistory.asStateFlow()
+    private val _busyCells = MutableStateFlow<List<BusyCell>>(emptyList())
+    /** Cells that tend to be busy at certain times, learned from the history on this phone. */
+    val busyCells: StateFlow<List<BusyCell>> = _busyCells.asStateFlow()
     private var historyLoaded = false
     private val _historyBackedUp = MutableStateFlow(platform.historyFile.backedUp)
     /** True when history is included in the phone's cloud backup. */
@@ -175,6 +182,13 @@ class AppController(val platform: PlatformServices) {
             _longHistory.value = loaded + pendingHistory
             pendingHistory.clear()
             historyLoaded = true
+            // Looked for again as history grows, but at most once a minute and off the main thread.
+            _longHistory.collect { h ->
+                val found = withContext(Dispatchers.Default) { BusyCells.find(h, deviceLabel) }
+                // History may have been deleted meanwhile; then this is about records that no longer exist.
+                if (_longHistory.value.isNotEmpty()) _busyCells.value = found
+                delay(60_000)
+            }
         }
         scope.launch { loadTowerCache() }
         scope.launch { openOfflineTowers() }
@@ -676,6 +690,10 @@ class AppController(val platform: PlatformServices) {
                 neighbor = neighborCandidate,
                 recentSpeeds = _speedHistory.value,
                 nowMs = platform.nowMs(),
+                busyNow = _busyCells.value.firstOrNull {
+                    it.cellKey == serving?.identity?.key && it.level != BusyLevel.HINT &&
+                        it.period == DayPeriod.of(platform.localHour(platform.nowMs()))
+                },
             ),
         )
     }
@@ -743,6 +761,7 @@ class AppController(val platform: PlatformServices) {
     fun clearHistory() {
         pendingHistory.clear()
         _longHistory.value = emptyList()
+        _busyCells.value = emptyList()
         scope.launch(Dispatchers.Default) { historyStore.clear() }
     }
 

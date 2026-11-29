@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.towerscope.AppController
+import io.towerscope.calc.BusyCells
+import io.towerscope.calc.BusyLevel
 import io.towerscope.calc.Fmt
 import io.towerscope.calc.Geo
 import io.towerscope.calc.InsightReport
@@ -77,6 +79,7 @@ fun HistoryScreen(controller: AppController) {
         } else {
             PlacesCard(report.places, units, settings.historyLocation)
             TimeOfDayCard(report)
+            BusyCard(controller, report.speedCount)
             TowersCard(report.towers)
         }
         HistorySettingsCard(controller)
@@ -156,6 +159,35 @@ private fun TimeOfDayCard(r: InsightReport) {
 }
 
 @Composable
+private fun BusyCard(controller: AppController, speedTests: Int) {
+    val busy by controller.busyCells.collectAsState()
+    SectionHeader("Busy times", subtitle = "Each cell compared with itself at other times of day")
+    if (busy.isEmpty()) {
+        InfoNote(
+            "No busy times found so far. It takes speed tests on the same cell on several days, in two parts of the day: at least six in each." +
+                if (speedTests == 0) " You haven't run one while recording yet." else "",
+            icon = Icons.Rounded.Info,
+        )
+        return
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+        busy.take(6).forEachIndexed { i, b ->
+            if (i > 0) Divider()
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(towerTitle(b.cellKey, b.radio), fontSize = 15.sp, color = Palette.Text, fontWeight = FontWeight.Medium)
+                Text("${b.level.label} in the ${b.period.label}", fontSize = 13.sp, color = if (b.level == BusyLevel.HINT) Palette.TextDim else Palette.Amber)
+                Text(BusyCells.message(b), fontSize = 12.sp, color = Palette.TextDim, lineHeight = 17.sp)
+                if (b.busyMbps != null) Text("${b.busySessions} tests then, ${b.usualSessions} at other times", fontSize = 11.sp, color = Palette.TextFaint)
+            }
+        }
+    }
+    Text(
+        "A pattern in your own tests, not a measurement of the tower. Tests within half an hour count as one.",
+        fontSize = 11.sp, color = Palette.TextFaint, lineHeight = 16.sp,
+    )
+}
+
+@Composable
 private fun TowersCard(towers: List<TowerStat>) {
     if (towers.isEmpty()) return
     SectionHeader("Your towers", subtitle = "Cells you've used, best typical signal first")
@@ -163,7 +195,7 @@ private fun TowersCard(towers: List<TowerStat>) {
         towers.take(8).forEachIndexed { i, t ->
             if (i > 0) Divider()
             StatRow(
-                title = towerTitle(t),
+                title = towerTitle(t.cellKey, t.radio),
                 signal = t.medianSignalDbm,
                 detail = listOfNotNull(
                     "${t.signalSamples} readings",
@@ -175,13 +207,13 @@ private fun TowersCard(towers: List<TowerStat>) {
 }
 
 /** "LTE:310:260:11544:21527043" → "eNB 84090 · sector 3 (LTE)". */
-private fun towerTitle(t: TowerStat): String {
-    val cid = t.cellKey.substringAfterLast(':').toLongOrNull() ?: return t.cellKey
-    return when (t.radio) {
+private fun towerTitle(cellKey: String, radio: io.towerscope.model.RadioType): String {
+    val cid = cellKey.substringAfterLast(':').toLongOrNull() ?: return cellKey
+    return when (radio) {
         io.towerscope.model.RadioType.LTE -> "eNB ${cid shr 8} · sector ${cid and 0xFF}"
         io.towerscope.model.RadioType.NR -> "gNB ${cid shr 12} · cell ${cid and 0xFFF}"
         else -> "Cell $cid"
-    } + " (${t.radio.label})"
+    } + " (${radio.label})"
 }
 
 @Composable
