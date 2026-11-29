@@ -4,7 +4,7 @@
 #
 #   scripts/install-release-local.sh [device-serial]
 #
-# The signing details come from, in order: TOWERSCOPE_* environment variables, ./keystore.properties,
+# The signing details come from, in order: the four TOWERSCOPE_* environment variables if all are set, ./keystore.properties,
 # or ~/.android/towerscope-live-release.properties. The passwords are read from those files by Gradle
 # and never printed.
 #
@@ -13,12 +13,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [[ -z "${TOWERSCOPE_KEYSTORE_PASSWORD:-}" && ! -f keystore.properties ]]; then
-  : "${TOWERSCOPE_KEYSTORE_PROPERTIES:=$HOME/.android/towerscope-live-release.properties}"
-  [[ -f "$TOWERSCOPE_KEYSTORE_PROPERTIES" ]] || {
-    echo "No signing key configured. See keystore.properties.example." >&2; exit 1; }
-  export TOWERSCOPE_KEYSTORE_PROPERTIES
-  unset TOWERSCOPE_KEYSTORE   # let the properties file name the keystore
+if [[ -z "${TOWERSCOPE_KEYSTORE:-}" || -z "${TOWERSCOPE_KEYSTORE_PASSWORD:-}" || -z "${TOWERSCOPE_KEY_ALIAS:-}" || -z "${TOWERSCOPE_KEY_PASSWORD:-}" ]]; then
+  # Gradle lets each variable override the properties file, so a partial set left over in the shell would
+  # mix with it, or sign with the debug key. Use all four or none.
+  unset TOWERSCOPE_KEYSTORE TOWERSCOPE_KEYSTORE_PASSWORD TOWERSCOPE_KEY_ALIAS TOWERSCOPE_KEY_PASSWORD
+  if [[ ! -f keystore.properties ]]; then
+    : "${TOWERSCOPE_KEYSTORE_PROPERTIES:=$HOME/.android/towerscope-live-release.properties}"
+    [[ -f "$TOWERSCOPE_KEYSTORE_PROPERTIES" ]] || {
+      echo "No signing key configured. See keystore.properties.example." >&2; exit 1; }
+    export TOWERSCOPE_KEYSTORE_PROPERTIES
+  fi
 fi
 
 EXPECTED_CERT="bfe89f4055857ffd9b8bd376"   # first 24 hex digits of the release certificate's SHA-256

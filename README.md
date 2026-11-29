@@ -13,7 +13,8 @@
 A cellular-tower analyzer for Android, plus a reduced iOS version. It finds the tower you're connected to,
 shows live signal measurements, and works out distance, bearing, RF path geometry and expected up/down
 speeds from what the phone reports. It also includes a speed test, so you can compare the predicted speed
-with the measured one.
+with the measured one. On Android, **Wireless mode** does the same kind of thing for nearby Wi-Fi networks and
+Bluetooth devices.
 
 <a href="https://garyleebairdjr-cmyk.github.io/towerscope-live/video/"><img src="docs/video/poster.png" width="640" alt="TowerScope Live: a 43-second video tour. Click to play."></a>
 
@@ -107,11 +108,15 @@ Everything in this table is on Android. The **iPhone** column says what Apple al
 | **Metric drill-down** | Threshold scale, history with min/avg/max/std dev, and values derived from the metric: path loss, SNR margin, modulation, Shannon limit, MIMO rank, distance from TA, and MCS from CQI. Each metric also explains what it is, what affects it and how to improve it. | No |
 | **Cell detail** | Distance compared across 4 methods (with error bars), a compass arrow pointing to the tower, and the throughput model with every input. Also: band and frequencies (DL/UL), wavelength, Fresnel zone, radio horizon, elevation angle, Doppler, decoded IDs (eNB/gNB ID, sector, PCI group, RNC…) and tower coordinates. | No |
 | **Towers** | Cells your phone hears (serving, secondary, neighbors) and towers recorded in OpenCelliD within about 1 km. Each is tagged *serving*, *heard* or *nearest*. | Database towers only |
-| **History & patterns** | Open-source edition, off until you turn it on. On-phone history of signal and speed tests (up to 90 days) that finds your best places, time-of-day patterns, your best towers, and alerts when things get worse. You choose exact, approximate or no location, whether it goes into your Google backup, and whether it keeps recording with the app closed. You can export it as a CSV file. | No (same as the Play edition) |
+| **History & patterns** | Open-source edition, off until you turn it on. On-phone history of signal, speed tests and places with no service (up to 90 days) that finds your best places, time-of-day patterns, your best towers, and alerts when things get worse. You choose exact, approximate or no location, whether it goes into your Google backup, and whether it keeps recording with the app closed. You can export it as a CSV file and open that on the [signal map](https://garyleebairdjr-cmyk.github.io/towerscope-live/map/), a web page that keeps the file in your browser. | No (same as the Play edition) |
 | **Diagnosis** | Checks the readings for common problems: weak signal, strong-but-noisy signal, a neighbor cell that stays much stronger, weak 5G, battery saver, an active VPN, outdated software, and congestion (good signal, poor measured speed). Each finding explains what to do and opens the right settings page. | Limited to checks that don't need signal readings |
 | **Find best spot** | Walk around and compare a 4-second signal average at each place. Save spots and they're ranked automatically, and the phone vibrates at a new best. | No |
 | **Better signal guide** | Plain-language explanations of what actually improves reception, by roughly how much, and which popular tricks don't work. | Yes |
 | **Speed** | Ping/jitter, then 4-stream download and 3-stream upload against `speed.cloudflare.com`. Shows a live gauge, a throughput chart, and measured vs radio-model vs Android estimate. Asks before using mobile data. | Yes, without the radio-model prediction |
+| **Wireless: Wi-Fi** | Nearby access points with signal, band, channel, security, maker (from a list in the app) and estimated distance. Hidden networks are listed as "Hidden network"; the app doesn't try to reveal their names. Shows when Android will allow the next scan. | No |
+| **Wireless: Bluetooth** | Nearby Classic and BLE devices with name, type, maker, signal and estimated distance. | No |
+| **Wireless: Find** | Pick a network or device and turn in a circle. An arrow points toward the strongest signal, and a meter shows hotter or colder. Approximate, and you can sweep again any time. | No |
+| **Wireless: Wi-Fi vault** | Keep Wi-Fi names and passwords you enter or import from a QR code, encrypted behind your fingerprint, face or screen lock, and show one as a QR code. Never backed up or exported. | No |
 | **First start** | Explains location (and the optional phone permission) before Android asks; nothing is requested until you tap **Continue**. **Not now** keeps the speed test usable. | Yes, location only |
 | **Editions** | Open source: free, with optional history, CSV export and background recording. Google Play: 7-day trial, then a one-time $1.99 unlock, no history. See [EDITIONS.md](EDITIONS.md). | App Store: 7-day trial, then a one-time $1.99 unlock |
 
@@ -139,7 +144,43 @@ and handset transmit power.
 region (miles in the US, UK, Liberia and Myanmar), and can be changed in Settings. Cell detail always
 shows the best distance estimate in both miles and kilometres.
 
+## Wireless mode (Android)
+
+Tap **Wireless** at the top of the main screens to switch from cell towers to Wi-Fi and Bluetooth. The app
+remembers which mode you used last. Both Android editions have it.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/wireless-wifi.png" width="240" alt="Wi-Fi list with the Cellular and Wireless switch at the top"><br><sub><b>Wi-Fi</b>: signal, channel, security and distance estimate</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-find-pick.png" width="240" alt="Find: choose a network or device"><br><sub><b>Find</b>: choose what to look for</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-find-start.png" width="240" alt="Find: compass and hotter or colder meter"><br><sub>Compass and hotter/colder meter</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-vault.png" width="240" alt="Wi-Fi vault, locked"><br><sub><b>Wi-Fi vault</b>: locked until you unlock it</sub></td>
+  </tr>
+</table>
+
+*Network names and addresses are blacked out.*
+
+What it can't do:
+
+- **Distances are estimates** from signal strength (a log-distance path-loss model). Walls, bodies and antennas
+  can easily make them wrong by a factor of two or more. Calibrate them in **Settings**, or stand a metre from a
+  device and tap **Calibrate**.
+- **Wi-Fi scans are limited by Android** to about 4 every 2 minutes. The app shows when the next one is possible.
+  The network you're connected to updates continuously.
+- **Find mode is approximate.** It relies on your body shading the phone as you turn, and indoors the strongest
+  signal may be a reflection. Networks you aren't connected to, and Classic Bluetooth devices, report slowly, so
+  you face four ways and measure each.
+- **Bluetooth addresses change.** Many phones and tags switch address every few minutes, so one device can appear
+  twice. Android also leaves out some location beacons, because the app promises not to use Bluetooth for location.
+- **The vault can't read passwords Android has saved**, and entries can't be recovered if you delete them,
+  uninstall the app or remove your screen lock.
+
 ## Tower database (OpenCelliD key)
+
+On Android, US towers come with the app, so the app works there without a key: lookups happen on the phone and nothing is
+sent. The data is from [OpenCelliD](https://opencellid.org)'s country downloads, which cover towers reported in the
+last 18 months, under CC BY-SA 4.0 (see [DATA-LICENSE.md](DATA-LICENSE.md)). A free key is still worth adding, to get the
+latest towers and positions; with one, the app also asks OpenCelliD. Outside the US, and on iPhone, you need one.
 
 Phones report *which* cell they're using, but not *where* the tower is. To get tower positions, TowerScope
 looks them up in [OpenCelliD](https://opencellid.org). A key is free:
@@ -152,6 +193,8 @@ looks them up in [OpenCelliD](https://opencellid.org). A key is free:
 
 OpenCelliD calls it an access token; the app calls it an API key. They're the same thing. The key is
 stored only on the device, is excluded from backup, and is kept when you update the app.
+Answers are reused instead of being looked up again. The open-source edition saves tower positions on the phone
+for up to 30 days (never backed up); you can turn that off or clear it in Settings.
 There's a [step-by-step guide with pictures](https://github.com/garyleebairdjr-cmyk/towerscope-live/wiki/Getting-an-OpenCelliD-Key).
 
 Without a key, distance still works through timing advance and the path-loss model. The radar then shows a
@@ -247,6 +290,9 @@ The app explains its permissions on its own screen first. Android only asks afte
 | `ACCESS_FINE_LOCATION` | Both | Required by Android to return cell identities; also used for GPS distance and bearing |
 | `ACCESS_COARSE_LOCATION` | Both | Requested alongside precise location, as Android requires |
 | `READ_PHONE_STATE` | Both, optional | 5G NSA detection, data network type, carrier-aggregation bandwidths. Never the phone number, calls or contacts |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` | Both | Wireless mode: the Wi-Fi list (which also needs precise location) |
+| `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | Both, optional | Wireless mode: the Bluetooth list. Never used for location. `BLUETOOTH` and `BLUETOOTH_ADMIN` on Android 11 and older |
+| `USE_BIOMETRIC` | Both | Unlocking the Wi-Fi vault |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Both | Tower lookups, speed test, transport detection |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS` | Open source only | Optional recording with the app closed, always with a notification |
 | `com.android.vending.BILLING` | Play only | The one-time unlock |

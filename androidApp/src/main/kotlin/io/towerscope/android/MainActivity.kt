@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
         app.platform.refreshPermissions(requestedOnce = true)
     }
 
+    private val wirelessHost = WirelessHost(this) { app.platform }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
         app.platform.refreshPermissions()
+        wirelessHost.attach { app.controller.wireless?.onAccessChanged() }
 
         // System back pops the in-app navigation stack before leaving the app.
         val nav = app.navigator
@@ -79,6 +82,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         app.platform.refreshPermissions()
         app.controller.start()
+    }
+
+    override fun onDestroy() {
+        wirelessHost.detach()
+        super.onDestroy()
     }
 
     override fun onPause() {

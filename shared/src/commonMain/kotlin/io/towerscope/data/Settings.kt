@@ -1,5 +1,6 @@
 package io.towerscope.data
 
+import io.towerscope.calc.PathLossSettings
 import io.towerscope.platform.KeyValueStore
 
 enum class Environment(val label: String, val description: String) {
@@ -19,6 +20,9 @@ enum class UnitSystem(val label: String) {
     }
 }
 
+/** Which half of the app is showing. */
+enum class AppMode(val label: String) { CELLULAR("Cellular"), WIRELESS("Wireless") }
+
 data class AppSettings(
     val openCellIdKey: String = "",
     val environment: Environment = Environment.SUBURBAN,
@@ -34,6 +38,12 @@ data class AppSettings(
     val historyLocation: HistoryLocation = HistoryLocation.APPROXIMATE,
     /** Keep recording while the app is closed (open-source edition, opt-in, shows a notification). */
     val backgroundRecording: Boolean = false,
+    /** Save tower positions on the phone between runs (open-source edition). */
+    val rememberTowers: Boolean = true,
+    /** Last mode used, restored on launch. */
+    val mode: AppMode = AppMode.CELLULAR,
+    /** Wi-Fi and Bluetooth distance estimate inputs. */
+    val pathLoss: PathLossSettings = PathLossSettings(),
 ) {
     val hasApiKey: Boolean get() = openCellIdKey.isNotBlank()
 }
@@ -52,6 +62,13 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
             recordHistory = store.getString(K_HISTORY)?.toBooleanStrictOrNull() ?: d.recordHistory,
             historyLocation = store.getString(K_HISTORY_LOC)?.let { v -> HistoryLocation.entries.firstOrNull { it.name == v } } ?: d.historyLocation,
             backgroundRecording = store.getString(K_BACKGROUND)?.toBooleanStrictOrNull() ?: d.backgroundRecording,
+            rememberTowers = store.getString(K_TOWERS)?.toBooleanStrictOrNull() ?: d.rememberTowers,
+            mode = store.getString(K_MODE)?.let { v -> AppMode.entries.firstOrNull { it.name == v } } ?: d.mode,
+            pathLoss = PathLossSettings(
+                exponent = store.getString(K_PL_EXP)?.toDoubleOrNull() ?: d.pathLoss.exponent,
+                wifiRefDbm = store.getString(K_PL_WIFI)?.toDoubleOrNull() ?: d.pathLoss.wifiRefDbm,
+                btRefDbm = store.getString(K_PL_BT)?.toDoubleOrNull() ?: d.pathLoss.btRefDbm,
+            ),
         )
     }
 
@@ -66,6 +83,11 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
         store.putString(K_HISTORY, s.recordHistory.toString())
         store.putString(K_HISTORY_LOC, s.historyLocation.name)
         store.putString(K_BACKGROUND, s.backgroundRecording.toString())
+        store.putString(K_TOWERS, s.rememberTowers.toString())
+        store.putString(K_MODE, s.mode.name)
+        store.putString(K_PL_EXP, s.pathLoss.exponent.toString())
+        store.putString(K_PL_WIFI, s.pathLoss.wifiRefDbm.toString())
+        store.putString(K_PL_BT, s.pathLoss.btRefDbm.toString())
     }
 
     private companion object {
@@ -79,5 +101,10 @@ class SettingsRepository(private val store: KeyValueStore, private val defaultUn
         const val K_HISTORY = "record_history"
         const val K_HISTORY_LOC = "history_location"
         const val K_BACKGROUND = "background_recording"
+        const val K_TOWERS = "remember_towers"
+        const val K_MODE = "app_mode"
+        const val K_PL_EXP = "wireless_exponent"
+        const val K_PL_WIFI = "wireless_wifi_ref"
+        const val K_PL_BT = "wireless_bt_ref"
     }
 }

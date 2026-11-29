@@ -47,6 +47,8 @@ class AndroidPlatform(context: Context) : PlatformServices {
 
     override val permissions = PermissionGate()
 
+    override val wireless = AndroidWireless(app)
+
     override val device = DeviceInfo(
         platform = PlatformKind.ANDROID,
         manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
@@ -253,12 +255,54 @@ class AndroidPlatform(context: Context) : PlatformServices {
                 else if (on) to.createNewFile()
             }
         }
+    }
 
-        private fun atomicWrite(target: java.io.File, text: String) {
-            val tmp = java.io.File(target.parentFile, target.name + ".tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(target)) { target.writeText(text); tmp.delete() }
+    private fun atomicWrite(target: java.io.File, text: String) {
+        val tmp = java.io.File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) { target.writeText(text); tmp.delete() }
+    }
+
+    /** Stored uncompressed in the APK (see noCompress in build.gradle.kts), so any part can be read on its own. */
+    override fun openTowerPack(): io.towerscope.data.PackFile? = runCatching {
+        val fd = app.assets.openFd("towers-us.tsp")
+        val channel = fd.createInputStream().channel
+        val start = fd.startOffset
+        object : io.towerscope.data.PackFile {
+            override fun read(offset: Int, length: Int): ByteArray {
+                require(offset >= 0 && length >= 0 && offset.toLong() + length <= fd.length)
+                val buf = java.nio.ByteBuffer.allocate(length)
+                while (buf.hasRemaining()) {
+                    val n = channel.read(buf, start + offset + buf.position())
+                    if (n < 0) throw java.io.EOFException()
+                }
+                return buf.array()
+            }
+
+            override fun inflate(data: ByteArray, size: Int): ByteArray {
+                require(size in 0..64_000_000)
+                val inflater = java.util.zip.Inflater()
+                try {
+                    inflater.setInput(data)
+                    val out = ByteArray(size)
+                    var at = 0
+                    while (at < size) {
+                        val n = inflater.inflate(out, at, size - at)
+                        require(n > 0)
+                        at += n
+                    }
+                    return out
+                } finally { inflater.end() }
+            }
         }
+    }.getOrNull()
+
+    /** In no_backup, which Android leaves out of cloud backup and device transfer. */
+    override val towerCacheFile: io.towerscope.data.TextFile = object : io.towerscope.data.TextFile {
+        private val f get() = java.io.File(app.noBackupFilesDir, "towers.tsv")
+        override fun read(): String? = runCatching { f.takeIf { it.exists() }?.readText() }.getOrNull()
+        override fun write(text: String) { runCatching { atomicWrite(f, text) } }
+        override fun delete() { runCatching { f.delete() } }
     }
 
     /** Set at startup by the open-source edition, which can record with the app closed. */

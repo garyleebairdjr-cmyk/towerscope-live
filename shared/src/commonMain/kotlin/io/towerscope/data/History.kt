@@ -47,6 +47,12 @@ data class SignalRecord(
     val sinrDb: Double?,
     val rsrqDb: Int?,
     override val device: String? = null,
+    /** Raw timing advance (LTE steps of about 78 m). Kept only with exact location, because it says how far away the tower is. */
+    val timingAdvance: Int? = null,
+    val timingAdvanceMicros: Int? = null,
+    val channel: Int? = null,
+    /** GPS accuracy of the position. Kept only with exact location. */
+    val accuracyM: Int? = null,
 ) : HistoryRecord
 
 data class SpeedRecord(
@@ -61,7 +67,25 @@ data class SpeedRecord(
     /** False when the test ran over Wi-Fi or another non-cellular link. */
     val cellular: Boolean,
     override val device: String? = null,
+    /** Signal when a cellular test finished, so good signal with slow speed can be told apart. */
+    val radio: RadioType? = null,
+    val signalDbm: Int? = null,
+    val sinrDb: Double? = null,
+    val rsrqDb: Int? = null,
+    val accuracyM: Int? = null,
 ) : HistoryRecord
+
+/** The phone had no usable cellular service here. */
+data class NoServiceRecord(
+    override val timestampMs: Long,
+    override val localHour: Int,
+    override val lat: Double?,
+    override val lon: Double?,
+    override val device: String? = null,
+    val accuracyM: Int? = null,
+) : HistoryRecord {
+    override val cellKey: String? get() = null
+}
 
 /** Line-based storage the platform provides (a private file on Android). */
 interface HistoryFile {
@@ -79,23 +103,36 @@ interface HistoryFile {
 /** The same record with its position reduced to [level]. */
 fun HistoryRecord.withLocation(level: HistoryLocation): HistoryRecord {
     val (la, lo) = level.apply(lat, lon)
+    val exact = level == HistoryLocation.EXACT
     return when (this) {
-        is SignalRecord -> copy(lat = la, lon = lo)
-        is SpeedRecord -> copy(lat = la, lon = lo)
+        is SignalRecord -> copy(
+            lat = la, lon = lo,
+            timingAdvance = timingAdvance.takeIf { exact }, timingAdvanceMicros = timingAdvanceMicros.takeIf { exact },
+            accuracyM = accuracyM.takeIf { exact },
+        )
+        is SpeedRecord -> copy(lat = la, lon = lo, accuracyM = accuracyM.takeIf { exact })
+        is NoServiceRecord -> copy(lat = la, lon = lo, accuracyM = accuracyM.takeIf { exact })
     }
 }
 
-/** Encodes records as tab-separated lines; tolerant of bad or future-format lines. */
+/**
+ * Encodes records as tab-separated lines; tolerant of bad or future-format lines. New fields only ever go on the
+ * end, so older lines still read and an older version of the app can read newer ones.
+ */
 object HistoryCodec {
     fun encode(r: HistoryRecord): String = when (r) {
         is SignalRecord -> listOf(
             "S", r.timestampMs, r.localHour, r.lat.c(), r.lon.c(), r.cellKey ?: "", r.radio.name,
             r.signalDbm, r.sinrDb?.toString() ?: "", r.rsrqDb?.toString() ?: "", clean(r.device),
+            r.timingAdvance.s(), r.timingAdvanceMicros.s(), r.channel.s(), r.accuracyM.s(),
         ).joinToString("\t")
         is SpeedRecord -> listOf(
             "T", r.timestampMs, r.localHour, r.lat.c(), r.lon.c(), r.cellKey ?: "",
             r.downMbps?.toString() ?: "", r.upMbps?.toString() ?: "", r.pingMs?.toString() ?: "", if (r.cellular) "1" else "0",
-            clean(r.device),
+            clean(r.device), r.radio?.name ?: "", r.signalDbm.s(), r.sinrDb?.toString() ?: "", r.rsrqDb.s(), r.accuracyM.s(),
+        ).joinToString("\t")
+        is NoServiceRecord -> listOf(
+            "N", r.timestampMs, r.localHour, r.lat.c(), r.lon.c(), "", "", "", "", "", clean(r.device), r.accuracyM.s(),
         ).joinToString("\t")
     }
 
@@ -107,16 +144,22 @@ object HistoryCodec {
         val lon = p[4].toDoubleOrNull()
         val cell = p[5].ifEmpty { null }
         val device = p.getOrNull(10)?.ifEmpty { null }
+        fun int(i: Int) = p.getOrNull(i)?.toIntOrNull()
         when (p[0]) {
             "S" -> SignalRecord(
                 t, hour, lat, lon, cell, RadioType.valueOf(p[6]), p[7].toInt(), p[8].toDoubleOrNull(), p[9].toIntOrNull(), device,
+                int(11), int(12), int(13), int(14),
             )
             "T" -> SpeedRecord(
                 t, hour, lat, lon, cell, p[6].toDoubleOrNull(), p[7].toDoubleOrNull(), p[8].toDoubleOrNull(), p[9] == "1", device,
+                p.getOrNull(11)?.let { n -> RadioType.entries.firstOrNull { it.name == n } }, int(12), p.getOrNull(13)?.toDoubleOrNull(), int(14), int(15),
             )
+            "N" -> NoServiceRecord(t, hour, lat, lon, device, int(11))
             else -> null
         }
     }.getOrNull()
+
+    private fun Int?.s(): String = this?.toString() ?: ""
 
     private fun clean(s: String?) = s?.replace('\t', ' ')?.replace('\n', ' ')?.trim()?.take(60) ?: ""
 
@@ -179,6 +222,41 @@ class SignalSampler(
     }
 }
 
+/**
+ * Decides when to note that there is no service. One odd report isn't enough: the phone has to say so twice in a row,
+ * at least 15 s apart. After that it is noted about once a minute, or sooner after moving about 50 m.
+ */
+class NoServiceWatch {
+    private var since: Long? = null
+    private var lastSeen = 0L
+    private var lastNoted: Long? = null
+    private var lastLat: Double? = null
+    private var lastLon: Double? = null
+
+    fun shouldRecord(outOfService: Boolean, nowMs: Long, lat: Double?, lon: Double?): Boolean {
+        if (!outOfService) { since = null; return false }
+        val start = since
+        // After a gap in the reports, start again instead of assuming nothing changed in between.
+        if (start == null || nowMs - lastSeen > 90_000 || nowMs < lastSeen) {
+            since = nowMs; lastSeen = nowMs
+            return false
+        }
+        lastSeen = nowMs
+        if (nowMs - start < 15_000) return false
+        val noted = lastNoted
+        val due = noted == null || nowMs < noted || nowMs - noted >= 60_000 ||
+            nowMs - noted >= 10_000 && moved(lat, lon)
+        if (due) { lastNoted = nowMs; lastLat = lat; lastLon = lon }
+        return due
+    }
+
+    private fun moved(lat: Double?, lon: Double?): Boolean {
+        val a = lastLat ?: return false
+        val b = lastLon ?: return false
+        return lat != null && lon != null && Geo.distanceM(a, b, lat, lon) >= 50
+    }
+}
+
 /** Fallback storage in the key-value store, capped, for platforms without a file implementation. */
 class KeyValueHistoryFile(private val store: io.towerscope.platform.KeyValueStore) : HistoryFile {
     override fun readAll(): String? = store.getString(KEY)
@@ -199,7 +277,8 @@ class KeyValueHistoryFile(private val store: io.towerscope.platform.KeyValueStor
 /** History as a CSV spreadsheet, for the person to share or save (open-source edition, on request only). */
 object HistoryCsv {
     const val HEADER = "time_utc,local_hour,kind,latitude,longitude,cell,radio,signal_dbm,sinr_db,rsrq_db," +
-        "download_mbps,upload_mbps,ping_ms,cellular,phone"
+        "download_mbps,upload_mbps,ping_ms,cellular,phone," +
+        "timing_advance,timing_advance_us,channel,gps_accuracy_m"
 
     fun encode(records: List<HistoryRecord>): String = buildString {
         append(HEADER).append('\n')
@@ -208,11 +287,17 @@ object HistoryCsv {
             val rest = when (r) {
                 is SignalRecord -> listOf(
                     "signal", r.lat.s(), r.lon.s(), r.cellKey.orEmpty(), r.radio.name, r.signalDbm.toString(),
-                    r.sinrDb.s(), r.rsrqDb?.toString().orEmpty(), "", "", "", "", r.device.orEmpty(),
+                    r.sinrDb.s(), r.rsrqDb.s(), "", "", "", "", r.device.orEmpty(),
+                    r.timingAdvance.s(), r.timingAdvanceMicros.s(), r.channel.s(), r.accuracyM.s(),
                 )
                 is SpeedRecord -> listOf(
-                    "speed_test", r.lat.s(), r.lon.s(), r.cellKey.orEmpty(), "", "", "", "",
+                    "speed_test", r.lat.s(), r.lon.s(), r.cellKey.orEmpty(), r.radio?.name.orEmpty(), r.signalDbm.s(), r.sinrDb.s(), r.rsrqDb.s(),
                     r.downMbps.s(), r.upMbps.s(), r.pingMs.s(), if (r.cellular) "yes" else "no", r.device.orEmpty(),
+                    "", "", "", r.accuracyM.s(),
+                )
+                is NoServiceRecord -> listOf(
+                    "no_service", r.lat.s(), r.lon.s(), "", "", "", "", "", "", "", "", "", r.device.orEmpty(),
+                    "", "", "", r.accuracyM.s(),
                 )
             }
             (common + rest).joinTo(this, ",") { quote(it) }
@@ -220,7 +305,7 @@ object HistoryCsv {
         }
     }
 
-    private fun Double?.s(): String = this?.toString().orEmpty()
+    private fun Number?.s(): String = this?.toString().orEmpty()
 
     private fun quote(v: String): String =
         if (v.any { it == ',' || it == '"' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v

@@ -51,6 +51,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.towerscope.AppController
+import io.towerscope.WirelessUse
+import io.towerscope.data.AppMode
+import io.towerscope.ui.screens.BluetoothDetailScreen
+import io.towerscope.ui.screens.BluetoothScreen
+import io.towerscope.ui.screens.FindScreen
+import io.towerscope.ui.screens.VaultScreen
+import io.towerscope.ui.screens.WifiDetailScreen
+import io.towerscope.ui.screens.WifiScreen
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import io.towerscope.calc.MetricKind
 import io.towerscope.model.DatabaseTower
 import io.towerscope.ui.components.PulsingDot
@@ -66,11 +88,19 @@ import io.towerscope.ui.screens.TowersScreen
 import io.towerscope.ui.theme.Palette
 import io.towerscope.ui.theme.TowerScopeTheme
 
-enum class Tab(val label: String, val icon: ImageVector) {
+enum class Tab(val label: String, val icon: ImageVector, val mode: AppMode = AppMode.CELLULAR) {
     OVERVIEW("Overview", Icons.Rounded.Radar),
     SIGNAL("Signal", Icons.Rounded.GraphicEq),
     TOWERS("Towers", Icons.Rounded.CellTower),
     SPEED("Speed", Icons.Rounded.Speed),
+    WIFI("Wi-Fi", Icons.Rounded.Wifi, AppMode.WIRELESS),
+    BLUETOOTH("Bluetooth", Icons.Rounded.Bluetooth, AppMode.WIRELESS),
+    FIND("Find", Icons.Rounded.Explore, AppMode.WIRELESS),
+    VAULT("Vault", Icons.Rounded.Key, AppMode.WIRELESS);
+
+    companion object {
+        fun first(mode: AppMode): Tab = entries.first { it.mode == mode }
+    }
 }
 
 sealed interface Route {
@@ -82,18 +112,21 @@ sealed interface Route {
     data object Device : Route
     data object SpotFinder : Route
     data object History : Route
+    data class Wifi(val bssid: String) : Route
+    data class Bluetooth(val address: String) : Route
     data class Guide(val topic: io.towerscope.calc.GuideTopic?) : Route
 }
 
 /** Minimal back-stack navigator; the host's system back button calls [pop]. */
-class Navigator {
-    val stack = mutableStateListOf<Route>(Route.Home(Tab.OVERVIEW))
+class Navigator(initialMode: AppMode = AppMode.CELLULAR) {
+    val stack = mutableStateListOf<Route>(Route.Home(Tab.first(initialMode)))
     var lastWasPush by mutableStateOf(true)
         private set
 
     val current: Route get() = stack.last()
     val tab: Tab get() = stack.filterIsInstance<Route.Home>().lastOrNull()?.tab ?: Tab.OVERVIEW
-    val canGoBack: Boolean get() = stack.size > 1 || tab != Tab.OVERVIEW
+    val mode: AppMode get() = tab.mode
+    val canGoBack: Boolean get() = stack.size > 1 || tab != Tab.first(mode)
 
     fun push(r: Route) {
         lastWasPush = true
@@ -104,7 +137,7 @@ class Navigator {
         lastWasPush = false
         return when {
             stack.size > 1 -> { stack.removeAt(stack.lastIndex); true }
-            tab != Tab.OVERVIEW -> { stack[0] = Route.Home(Tab.OVERVIEW); true }
+            tab != Tab.first(mode) -> { stack[0] = Route.Home(Tab.first(mode)); true }
             else -> false
         }
     }
@@ -139,6 +172,19 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
         val route = navigator.current
         val isHome = route is Route.Home
         val snapshot by controller.snapshot.collectAsState()
+        val wireless = controller.wireless
+        // Radios run only for the screen that is showing.
+        LaunchedEffect(route) {
+            wireless?.setUse(
+                when {
+                    route is Route.Wifi || route == Route.Home(Tab.WIFI) -> WirelessUse.WIFI
+                    route is Route.Bluetooth || route == Route.Home(Tab.BLUETOOTH) -> WirelessUse.BLUETOOTH
+                    route == Route.Home(Tab.FIND) -> WirelessUse.FIND
+                    else -> WirelessUse.NONE
+                },
+            )
+            if (route != Route.Home(Tab.VAULT)) wireless?.lockVault()
+        }
         Scaffold(
             containerColor = Palette.Bg,
             topBar = {
@@ -150,12 +196,12 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
                         }
                     },
                     title = {
-                        if (isHome && navigator.tab == Tab.OVERVIEW) {
+                        if (isHome && navigator.tab == Tab.first(navigator.mode)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Tower", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Palette.Text)
                                 Text("Scope", fontWeight = FontWeight.Light, fontSize = 22.sp, color = Palette.Cyan)
                                 Spacer(Modifier.width(10.dp))
-                                if (snapshot != null) {
+                                if (snapshot != null && navigator.mode == AppMode.CELLULAR) {
                                     PulsingDot(Palette.Green, size = 5.dp)
                                     Text("LIVE", fontSize = 10.sp, color = Palette.Green, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 }
@@ -173,7 +219,7 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
             },
             bottomBar = {
                 NavigationBar(containerColor = Palette.Surface, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
+                    Tab.entries.filter { it.mode == navigator.mode }.forEach { t ->
                         NavigationBarItem(
                             selected = navigator.tab == t,
                             onClick = { navigator.select(t) },
@@ -196,6 +242,11 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
                     .background(Brush.verticalGradient(listOf(Palette.BgTop, Palette.Bg, Palette.Bg)))
                     .padding(padding),
             ) {
+              Column {
+                if (isHome && wireless != null) ModeSwitch(navigator.mode) { m ->
+                    controller.updateSettings { it.copy(mode = m) }
+                    navigator.select(Tab.first(m))
+                }
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {
@@ -212,7 +263,13 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
                             Tab.SIGNAL -> SignalScreen(controller, navigator)
                             Tab.TOWERS -> TowersScreen(controller, navigator)
                             Tab.SPEED -> SpeedScreen(controller)
+                            Tab.WIFI -> if (wireless != null) WifiScreen(controller, wireless, navigator)
+                            Tab.BLUETOOTH -> if (wireless != null) BluetoothScreen(controller, wireless, navigator)
+                            Tab.FIND -> if (wireless != null) FindScreen(controller, wireless, navigator)
+                            Tab.VAULT -> if (wireless != null) VaultScreen(wireless)
                         }
+                        is Route.Wifi -> if (wireless != null) WifiDetailScreen(controller, wireless, navigator, r.bssid)
+                        is Route.Bluetooth -> if (wireless != null) BluetoothDetailScreen(controller, wireless, navigator, r.address)
                         is Route.Metric -> MetricDetailScreen(controller, r.kind)
                         is Route.Cell -> CellDetailScreen(controller, navigator, r.key)
                         is Route.DbTower -> DatabaseTowerScreen(controller, r.tower)
@@ -223,6 +280,7 @@ fun TowerScopeApp(controller: AppController, navigator: Navigator) {
                         is Route.Guide -> io.towerscope.ui.screens.GuideScreen(controller, navigator, r.topic)
                     }
                 }
+              }
             }
         }
     }
@@ -237,7 +295,36 @@ private fun titleFor(r: Route, tab: Tab): String = when (r) {
     Route.Device -> "Device & network"
     Route.SpotFinder -> "Find best spot"
     Route.History -> "History & patterns"
+    is Route.Wifi -> "Wi-Fi network"
+    is Route.Bluetooth -> "Bluetooth device"
     is Route.Guide -> "Better signal guide"
+}
+
+/** Cellular / Wireless switch, at the top of every main screen. */
+@Composable
+private fun ModeSwitch(mode: AppMode, onSelect: (AppMode) -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).clip(shape)
+            .background(Palette.Surface).border(1.dp, Palette.Stroke, shape).padding(3.dp).selectableGroup(),
+    ) {
+        AppMode.entries.forEach { m ->
+            val on = m == mode
+            Row(
+                Modifier.weight(1f).clip(shape)
+                    .background(if (on) Palette.Cyan.copy(alpha = 0.18f) else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { if (!on) onSelect(m) }
+                    .heightIn(min = 48.dp).padding(vertical = 8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = if (on) Palette.Cyan else Palette.TextDim
+                Icon(if (m == AppMode.CELLULAR) Icons.Rounded.CellTower else Icons.Rounded.Wifi, null, tint = tint, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(m.label, fontSize = 14.sp, color = tint, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+            }
+        }
+    }
 }
 
 /** Standard scrolling screen body with consistent gutters. */

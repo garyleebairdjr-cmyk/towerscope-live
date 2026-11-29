@@ -119,6 +119,8 @@ data class NetworkStatus(
     val cellBandwidthsKhz: List<Int> = emptyList(),
     val duplexMode: String? = null,
     val simCount: Int? = null,
+    /** True when the phone has a working SIM and its radio on, but no cellular service; null when the phone won't say. */
+    val outOfService: Boolean? = null,
 )
 
 data class RadioCapabilities(

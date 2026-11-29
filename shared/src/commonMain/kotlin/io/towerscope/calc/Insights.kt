@@ -1,6 +1,7 @@
 package io.towerscope.calc
 
 import io.towerscope.data.HistoryRecord
+import io.towerscope.data.NoServiceRecord
 import io.towerscope.data.SignalRecord
 import io.towerscope.data.SpeedRecord
 import io.towerscope.model.RadioType
@@ -68,8 +69,9 @@ data class InsightReport(
     val alerts: List<TrendAlert>,
     /** Readings per phone, most first. */
     val devices: List<Pair<String, Int>> = emptyList(),
+    val noServiceCount: Int = 0,
 ) {
-    val isEmpty: Boolean get() = signalCount == 0 && speedCount == 0
+    val isEmpty: Boolean get() = signalCount == 0 && speedCount == 0 && noServiceCount == 0
 }
 
 /**
@@ -105,6 +107,7 @@ object Insights {
             timeOfDay = timeOfDay(signals, speeds, hereLat, hereLon),
             towers = towers(signals, speeds),
             alerts = alerts(signals.filter(::mine), speeds.filter(::mine), hereLat, hereLon, nowMs),
+            noServiceCount = history.count { it is NoServiceRecord },
             devices = history.groupBy { it.device ?: "Unknown phone" }.map { it.key to it.value.size }.sortedByDescending { it.second },
         )
     }

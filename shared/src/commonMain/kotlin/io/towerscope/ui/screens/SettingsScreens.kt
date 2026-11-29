@@ -53,7 +53,16 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
 
     ScreenColumn {
         GlassCard(Modifier.fillMaxWidth()) {
-            SectionHeader("Tower database", subtitle = "OpenCelliD API key — stored only on this device")
+            SectionHeader("Tower database", subtitle = "OpenCelliD API key, stored only on this device")
+            val offlineDay by controller.offlineDay.collectAsState()
+            offlineDay?.let {
+                Text(
+                    "US towers come with the app (data to ${io.towerscope.data.HistoryCsv.utcIso(it * 86_400_000L).take(10)}), so it works there without a key. " +
+                        "We suggest adding a free one anyway to get the latest towers. Outside the US you need one.",
+                    fontSize = 12.sp, color = Palette.TextDim, lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = keyDraft,
                 onValueChange = { keyDraft = it.trim() },
@@ -90,6 +99,17 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
                         "4. Come back here, paste it into API key and tap Save key.",
                     fontSize = 12.sp, color = Palette.TextDim, lineHeight = 18.sp,
                 )
+            }
+            if (controller.canRememberTowers) {
+                val count by controller.rememberedTowers.collectAsState()
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(
+                    "Remember tower positions",
+                    "Saves looked-up towers on this phone for up to 30 days, so they don't have to be asked for again. Not backed up. " +
+                        "The list hints at areas you've been in; turning this off deletes it.",
+                    settings.rememberTowers,
+                ) { controller.setRememberTowers(it) }
+                if (settings.rememberTowers && count > 0) TextButton(onClick = { controller.clearTowerCache() }) { Text("Clear remembered towers ($count)") }
             }
         }
 
@@ -155,6 +175,24 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
             Text("Android may throttle cell updates; faster intervals use more battery.", fontSize = 11.sp, color = Palette.TextFaint)
         }
 
+        if (controller.wireless != null) GlassCard(Modifier.fillMaxWidth()) {
+            val pl = settings.pathLoss
+            SectionHeader("Wi-Fi and Bluetooth distance", subtitle = "Calibrates the estimates in Wireless mode")
+            SliderSetting(
+                "Surroundings", pl.exponent.fmt(1), pl.exponent.toFloat(), 1.8f..5.0f,
+                hint = "Path-loss exponent. 2 is open air, 3 a typical home, 4 or more many walls",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(exponent = kotlin.math.round(v * 10.0) / 10.0)) } }
+            SliderSetting(
+                "Wi-Fi at 1 metre (3.3 ft)", "${pl.wifiRefDbm.fmt(0)} dBm", pl.wifiRefDbm.toFloat(), -70f..-20f,
+                hint = "2.4 GHz signal one metre from an access point; 5 and 6 GHz are adjusted from it",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(wifiRefDbm = kotlin.math.round(v.toDouble()))) } }
+            SliderSetting(
+                "Bluetooth at 1 metre (3.3 ft)", "${pl.btRefDbm.fmt(0)} dBm", pl.btRefDbm.toFloat(), -90f..-35f,
+                hint = "Or open a network or device, stand one metre from it, and tap Calibrate",
+            ) { v -> controller.updateSettings { it.copy(pathLoss = it.pathLoss.copy(btRefDbm = kotlin.math.round(v.toDouble()))) } }
+            TextButton(onClick = { controller.updateSettings { it.copy(pathLoss = io.towerscope.calc.PathLossSettings()) } }) { Text("Reset to defaults") }
+        }
+
         controller.license?.let { UnlockCard(it, controller.platform.nowMs()) }
 
         if (io.towerscope.platform.FeatureFlags.current.allowHistoryLogging) GlassCard(Modifier.fillMaxWidth()) {
@@ -169,7 +207,7 @@ fun SettingsScreen(controller: AppController, nav: io.towerscope.ui.Navigator) {
             SectionHeader("About")
             KeyValueRow("App", "TowerScope Live " + (controller.platform.appVersion ?: ""))
             Divider(); KeyValueRow("Edition", io.towerscope.platform.FeatureFlags.current.editionLabel)
-            Divider(); KeyValueRow("Tower data", "OpenCelliD (CC BY-SA 4.0)")
+            Divider(); KeyValueRow("Tower data", "OpenCelliD (CC BY-SA 4.0)", hint = "The copy in the app is repacked, with positions rounded to about 5 m and ranges to 50 m")
             Divider(); KeyValueRow("Speed test", "speed.cloudflare.com")
             Spacer(Modifier.height(6.dp))
             Text(

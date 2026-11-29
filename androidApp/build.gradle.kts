@@ -79,6 +79,9 @@ android {
         }
     }
 
+    // Read in place, a piece at a time; its contents are compressed already.
+    androidResources { noCompress += "tsp" }
+
     buildFeatures {
         compose = true
         buildConfig = true

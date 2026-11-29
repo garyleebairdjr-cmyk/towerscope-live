@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The page may not send anything anywhere; the only outside content allowed is map tiles, off until turned on. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; form-action 'none'">
+  <title>TowerScope Live: signal map</title>
+  <meta name="description" content="See your TowerScope Live history on a map. The file stays in your browser.">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="leaflet/leaflet.css">
+  <link rel="stylesheet" href="map.css">
+</head>
+<body>
+  <header>
+    <h1>Tower<span>Scope</span> Live <small>signal map</small></h1>
+    <p>See your history on a map. In the app's open-source edition, open <b>History &amp; patterns</b> and tap
+      <b>Export as a spreadsheet (CSV)</b>, then open that file here.</p>
+    <p class="private"><b>Your file stays in this browser.</b> It isn't uploaded or saved.</p>
+    <div class="row">
+      <label class="button primary">Open CSV export<input id="file" type="file" accept=".csv,text/csv,text/plain"></label>
+      <button id="demo" type="button">Try made-up data</button>
+      <span id="status" role="status"></span>
+    </div>
+  </header>
+  <main id="main" hidden>
+    <div class="row filters">
+      <label>Dates <select id="days"><option value="0">All</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+      <label>Show <select id="view">
+        <option value="signal">Signal strength</option><option value="tower">Which tower</option>
+        <option value="speed">Download speed</option><option value="slow">Good signal, slow speed</option>
+        <option value="none">No service</option>
+      </select></label>
+      <span id="slowOpts" hidden>
+        <label>Good is at least <input id="good" type="number" value="-95" min="-120" max="-60" step="1"> dBm</label>
+        <label>Slow is under <input id="slow" type="number" value="10" min="0.1" max="1000" step="any"> Mbps</label>
+      </span>
+      <label><input id="tiles" type="checkbox"> Street map</label>
+    </div>
+    <p id="tileNote" class="note">The street map is off. Turning it on loads pictures from OpenStreetMap, which tells
+      OpenStreetMap the area you're looking at. Your readings aren't sent.</p>
+    <div id="map" role="region" aria-label="Map of readings"></div>
+    <ul id="legend"></ul>
+    <p id="note" class="note"></p>
+    <h2>Towers</h2>
+    <p class="note">Tap a tower to highlight where you were connected to it.</p>
+    <div class="scroll"><table><thead><tr><th>Tower</th><th>Readings</th><th>Typical signal</th><th>Speed tests</th><th>Typical download</th></tr></thead><tbody id="towers"></tbody></table></div>
+    <details><summary>About these figures</summary>
+      <p>Each dot groups nearby readings at the current zoom and shows their middle value. Colors follow the app's signal
+        grades for LTE and 5G (RSRP); 2G and 3G readings are left out of the signal view because they use different scales.</p>
+      <p>Readings saved with <b>Approximate</b> location sit on a grid of about 100 m, and those with <b>None</b> can't be
+        shown. No-service points need a version of the app that records them.</p>
+      <p>A phone's signal depends on where it's held and what's around it, so a weak spot on this map isn't proof of poor
+        coverage. A 5G tower number is a common reading of the cell ID and may be wrong on some networks.</p>
+    </details>
+  </main>
+  <footer>
+    <a href="https://github.com/garyleebairdjr-cmyk/towerscope-live">Project on GitHub</a> ·
+    <a href="https://github.com/garyleebairdjr-cmyk/towerscope-live/wiki">User guide</a> ·
+    Map display by <a href="https://leafletjs.com">Leaflet</a> (<a href="leaflet/LICENSE">BSD-2-Clause</a>)
+  </footer>
+  <script src="leaflet/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script src="map.js"></script>
+</body>
+</html>
