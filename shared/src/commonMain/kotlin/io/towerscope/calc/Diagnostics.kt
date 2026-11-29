@@ -110,6 +110,8 @@ data class DiagnosticInput(
     val neighbor: NeighborCandidate?,
     val recentSpeeds: List<SpeedResult>,
     val nowMs: Long,
+    /** Set when history says the cell in use tends to be busy at this time of day. */
+    val busyNow: BusyCell? = null,
 )
 
 /** Rule-based checks over data the app already has. Each rule is deliberately conservative. */
@@ -209,6 +211,13 @@ object Diagnostics {
 
         // ---- Congestion (from speed tests) -----------------------------------------------
         congestion(i)?.let { out += it }
+        i.busyNow?.takeIf { i.network?.transport != Transport.WIFI }?.let { b ->
+            out += Advice(
+                "busytime", AdviceLevel.INFO, if (b.level == BusyLevel.LIKELY) "This cell is often busy at this time" else "This cell may be busy at this time",
+                "From your own history on it: " + BusyCells.message(b).replaceFirstChar { it.lowercase() } + " It isn't your phone; speeds usually recover at other times.",
+                AdviceAction.RunSpeedTest, GuideTopic.CONGESTION,
+            )
+        }
 
         return out.sortedBy { it.level.ordinal }
     }
