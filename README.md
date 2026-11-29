@@ -149,6 +149,17 @@ shows the best distance estimate in both miles and kilometres.
 Tap **Wireless** at the top of the main screens to switch from cell towers to Wi-Fi and Bluetooth. The app
 remembers which mode you used last. Both Android editions have it.
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/wireless-wifi.png" width="240" alt="Wi-Fi list with the Cellular and Wireless switch at the top"><br><sub><b>Wi-Fi</b>: signal, channel, security and distance estimate</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-find-pick.png" width="240" alt="Find: choose a network or device"><br><sub><b>Find</b>: choose what to look for</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-find-start.png" width="240" alt="Find: compass and hotter or colder meter"><br><sub>Compass and hotter/colder meter</sub></td>
+    <td align="center"><img src="docs/screenshots/wireless-vault.png" width="240" alt="Wi-Fi vault, locked"><br><sub><b>Wi-Fi vault</b>: locked until you unlock it</sub></td>
+  </tr>
+</table>
+
+*Network names and addresses are blacked out.*
+
 <!-- wireless screenshots -->
 
 What it can't do:
