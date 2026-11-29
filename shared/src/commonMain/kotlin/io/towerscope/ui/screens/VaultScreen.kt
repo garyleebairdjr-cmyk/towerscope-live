@@ -26,6 +26,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import io.towerscope.ui.components.InfoNote
 import io.towerscope.ui.components.SectionHeader
 import io.towerscope.ui.theme.Mono
 import io.towerscope.ui.theme.Palette
+import kotlinx.coroutines.delay
 
 // Nothing here uses rememberSaveable: that would write passwords into Android's saved state.
 
@@ -71,6 +73,14 @@ fun VaultScreen(w: WirelessController) {
 @Composable
 private fun LockedVault(w: WirelessController) {
     val pending by w.pendingQr.collectAsState()
+    // It can be set or removed in Android's settings while this screen waits.
+    var lockSet by remember { mutableStateOf(w.services.vault.screenLockSet()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            lockSet = w.services.vault.screenLockSet()
+            delay(1_000)
+        }
+    }
     GlassCard(Modifier.fillMaxWidth(), accent = Palette.Cyan) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(12.dp))
@@ -83,7 +93,7 @@ private fun LockedVault(w: WirelessController) {
                 fontSize = 13.sp, color = Palette.TextDim, lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
-            if (w.services.vault.screenLockSet()) PrimaryButton("Unlock", icon = Icons.Rounded.Lock) { w.unlockVault() }
+            if (lockSet) PrimaryButton("Unlock", icon = Icons.Rounded.Lock) { w.unlockVault() }
             else Text("Set a screen lock (PIN, pattern, password or fingerprint) in Android settings to use the vault.", fontSize = 13.sp, color = Palette.Amber)
             if (pending != null) TextButton(onClick = { w.clearPendingQr() }) { Text("Cancel import") }
             Spacer(Modifier.height(8.dp))
