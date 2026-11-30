@@ -43,7 +43,7 @@ It follows the Play edition's privacy rules and price. The details are in [IOS.m
 |---|---|---|---|
 | Price | Free 7-day trial, then $1.99 once | Free | Free 7-day trial, then $1.99 once |
 | Where to get it | Google Play | [GitHub releases](https://github.com/garyleebairdjr-cmyk/towerscope-live/releases/latest) or build from source | App Store (being prepared) |
-| Package or bundle ID | `io.towerscope.live` | `io.towerscope.android` | `io.towerscope.live` |
+| Package or bundle ID | `io.towerscope.live` | `io.towerscope.android` | `com.wildhorsepm.towerscope` |
 | App name on your phone | TowerScope Live | TowerScope Live (Open Source) | TowerScope Live |
 | Identifies the tower you're connected to | Yes | Yes | No, iOS doesn't allow it |
 | Live signal strength and charts | Yes | Yes | No, iOS doesn't allow it |

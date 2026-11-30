@@ -3,7 +3,7 @@
 # The deployment target below is only the oldest iOS version the app runs on.
 name: TowerScope
 options:
-  bundleIdPrefix: io.towerscope
+  bundleIdPrefix: com.wildhorsepm
   deploymentTarget:
     iOS: "16.0"
 targets:

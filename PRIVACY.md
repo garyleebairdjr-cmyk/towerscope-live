@@ -3,7 +3,7 @@
 **Draft.** Effective date: [EFFECTIVE DATE]
 
 This policy covers **TowerScope Live** as distributed on Google Play (package `io.towerscope.live`) and on
-the Apple App Store (bundle ID `io.towerscope.live`). The two work the same way except where the
+the Apple App Store (bundle ID `com.wildhorsepm.towerscope`). The two work the same way except where the
 [iPhone section](#on-iphone) says otherwise. The open-source Android edition you can build or download from
 GitHub works differently; see [EDITIONS.md](EDITIONS.md).
 

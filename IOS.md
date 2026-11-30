@@ -43,7 +43,7 @@ I won't use private APIs, Field Test Mode tricks, or anything else to get around
 | Speed test | Yes | Yes | Yes |
 | Location | Precise, only while the app is open | Precise, only while the app is open | Precise, plus optional background recording |
 | History and export | No | No | Optional |
-| Bundle or package ID | `io.towerscope.live` | `io.towerscope.live` | `io.towerscope.android` |
+| Bundle or package ID | `com.wildhorsepm.towerscope` | `io.towerscope.live` | `io.towerscope.android` |
 
 More in [EDITIONS.md](EDITIONS.md).
 
@@ -69,7 +69,8 @@ open TowerScope.xcodeproj                     # pick an iPhone, then Run
 - **Java:** the Xcode build step runs Gradle, so a JDK must be visible to Xcode (for Homebrew's `openjdk@21`,
   link it into `/Library/Java/JavaVirtualMachines`). Plain-language steps for building it yourself are on the
   wiki's [Installing on iPhone](https://github.com/garyleebairdjr-cmyk/towerscope-live/wiki/Installing-on-iPhone) page.
-- **Bundle ID:** `io.towerscope.live`. **Team ID:** `YOUR_APPLE_TEAM_ID` in git, the real one only in
+- **Bundle ID:** `com.wildhorsepm.towerscope` (the Android app IDs are different and haven't changed).
+  **Team ID:** `YOUR_APPLE_TEAM_ID` in the committed `Signing.xcconfig`; the real one goes in
   `Signing.local.xcconfig`.
 - **Testing purchases without App Store Connect.** The Run scheme uses `iosApp/TowerScope/TowerScope.storekit`,
   a local StoreKit configuration with both products. In Xcode, Debug, StoreKit, Manage Transactions lets you
@@ -78,48 +79,30 @@ open TowerScope.xcodeproj                     # pick an iPhone, then Run
 - **Encryption.** `Info.plist` sets `ITSAppUsesNonExemptEncryption` to false: the app only uses the HTTPS
   built into iOS.
 
-## The account: Art's team, and I publish
+## The account: Wildhorse Performance LLC, and I publish
 
-I'm not enrolling in the Apple Developer Program myself. Art (Carlos Nevarez) already has an Apple Developer
-account with two apps on it. He'll add me to his team, and I'll do the App ID, App Store Connect record,
-signing, TestFlight and submission work using his Team ID. The code stays in my GitHub repo.
+I'm not enrolling in the Apple Developer Program myself. TowerScope Live goes out on the Wildhorse
+Performance LLC team, which is an Organization account (Team ID `34C3WF9YLQ`). Art (Carlos Nevarez) is the
+Account Holder, and the team already has other apps on it. I'm an **Admin** on that team, so I do the App ID,
+App Store Connect record, signing, TestFlight and submission work. The code stays in my GitHub repo.
 
-**The seller name** on the App Store will be whatever is on Art's enrollment: his legal name if it's an
-Individual account, or his organization's legal name if it's an Organization. It won't be my name unless we
-change the account later.
+**The seller name** on the App Store will be the team's legal name, Wildhorse Performance LLC. It won't be my
+name.
 
-### Check this first: Individual or Organization?
-
-Apple treats the two very differently
-([accounts and roles](https://developer.apple.com/help/app-store-connect/manage-your-team/overview-of-accounts-and-roles)):
-
-- **Organization:** Art can add me as a full team member, including Certificates, Identifiers & Profiles,
-  which I need to create the App ID, certificates and profiles.
-- **Individual:** Art can invite people into App Store Connect, but they aren't on the developer team and
-  don't get Certificates, Identifiers & Profiles. If Art's account is Individual, I can't do the signing work
-  myself until he converts it to an Organization (Apple says to contact them) or we find another arrangement.
-
-### The role to ask for
-
-- **Preferred: Admin.** On an Organization team, Admin includes Certificates, Identifiers & Profiles, can
-  manage all apps, and can run TestFlight
-  ([role permissions](https://developer.apple.com/help/app-store-connect/reference/account-management/role-permissions/)).
-- **Also workable: App Manager plus the Certificates, Identifiers & Profiles permission.** The catch, which Art
-  should know before granting it: Apple says people with that permission can see all app information on the
-  team and can't be limited to one app, so I'd be able to see his two other apps too
-  ([add and edit users](https://developer.apple.com/help/app-store-connect/manage-your-team/add-and-edit-users/)).
-- I need two-factor authentication on the Apple Account I use to accept the invite.
+**The App ID** `com.wildhorsepm.towerscope` is registered on the team as an explicit ID, to match the team's
+other apps. In-App Purchase is on by default for an explicit App ID. The app doesn't need Push Notifications,
+Background Modes, Associated Domains or Sign in with Apple.
 
 ### What only Art can do (Account Holder)
 
 - Sign and renew the **Paid Apps agreement**, which has to be active before the $1.99 unlock can be sold
   ([agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements/)).
-- Banking, tax forms and payouts. **Apple pays the $1.99 proceeds to Art's account, not mine.**
+- Banking, tax forms and payouts. **Apple pays the $1.99 proceeds to the team's bank account, not mine.**
 - Renew the membership ($99 a year, [Apple Developer Program](https://developer.apple.com/programs/)).
-- Turn on App Store Connect API access, if it isn't on, before anyone can create a Team API key for CI.
+- Request App Store Connect API access, if it isn't on, before anyone can create a Team API key for CI.
 
 **A decision for Art and me, not for the code:** who keeps the App Store proceeds, and whether and how we
-share them. Apple will pay Art's account. The app can't split payments, so we'll agree this between us.
+share them. Apple will pay the team's bank account. The app can't split payments, so we'll agree this between us.
 
 ## The trial and the unlock (StoreKit 2)
 
@@ -170,7 +153,7 @@ The text the paywall shows before the trial:
 
 - `iosApp/fastlane/` has placeholder `Appfile`, `Matchfile` and `Fastfile`. Certificates and profiles live in
   a **private** repo managed by [fastlane match](https://docs.fastlane.tools/actions/match/), never in this
-  public one. The first `match` run happens once on a Mac after I'm on Art's team.
+  public one. The first `match` run happens once, and is easiest on a Mac.
 - Use a **Team** App Store Connect API key, not an Individual key: fastlane notes that Individual keys can't
   call the provisioning endpoints match needs ([fastlane](https://docs.fastlane.tools/app-store-connect-api/)).
 - GitHub secrets on `garyleebairdjr-cmyk/towerscope-live`, once they exist:
@@ -183,7 +166,7 @@ The text the paywall shows before the trial:
 | `MATCH_PASSWORD` | Encryption password for the match repo |
 | `MATCH_GIT_URL` | URL of the private certificates repo |
 | `MATCH_GIT_BASIC_AUTHORIZATION` | base64 of `username:token` with read access to that repo |
-| `APPLE_TEAM_ID` | Art's Team ID |
+| `APPLE_TEAM_ID` | The team's ID, `34C3WF9YLQ` |
 
 - Real keys never go in git, in a gist, or in a chat. The `.gitignore` blocks `.p8`, `.p12`, `.cer` and
   provisioning profiles.
@@ -197,26 +180,33 @@ personal accounts). Details are in [TESTERS.md](TESTERS.md).
 
 ## Checklist (Gary, and Art where noted)
 
-1. Confirm whether Art's account is an **Organization**. If it's Individual, Art needs to convert it (or we
-   need another plan) before I can get Certificates, Identifiers & Profiles.
-2. Art sends me a team invite. I accept with my own Apple Account, with two-factor authentication on
-   ([invite team members](https://developer.apple.com/help/account/access/invite-team-members/)).
-3. I ask Art for **Admin**, or **App Manager** plus Certificates, Identifiers & Profiles. I remind him that
-   this lets me see all apps on the team, including his two.
-4. I put Art's Team ID in `iosApp/Signing.local.xcconfig` (git keeps `YOUR_APPLE_TEAM_ID`).
-5. I create the App ID `io.towerscope.live` (or whatever we finally agree) on Art's team, and the App Store
-   Connect app record. The seller is Art's enrollment name.
-6. Art, as Account Holder, signs the Paid Apps agreement and finishes banking and tax, if they aren't already
-   in place for his two apps.
-7. Art and I agree what happens to the $1.99 proceeds. Apple pays Art's account; the app can't split it.
-8. With Certificates, Identifiers & Profiles access, I create the certificates and profiles with fastlane
-   match and a **private** certs repo.
-9. Art turns on App Store Connect API access if needed. I create a **Team** API key, download the `.p8` once,
-   and add the secrets above to GitHub. Never pasted into a chat
+Done:
+
+- [x] The account is an **Organization**: Wildhorse Performance LLC, Team ID `34C3WF9YLQ`.
+- [x] I'm on the team as **Admin**.
+- [x] The explicit App ID `com.wildhorsepm.towerscope` is registered on the team.
+
+Still to do:
+
+1. I create the App Store Connect app record with the bundle ID `com.wildhorsepm.towerscope`. The seller is
+   Wildhorse Performance LLC.
+2. Art, as Account Holder, makes sure the Paid Apps agreement is active and banking and tax are finished, and
+   keeps the membership renewed.
+3. Art and I agree what happens to the $1.99 proceeds. Apple pays the team's bank account; the app can't
+   split it.
+4. I make a **private** git repo for the fastlane match certificates (not this one), then run
+   `bundle exec fastlane match appstore` once to fill it. That's easiest on a Mac.
+   Without a Mac, I can do that one run by hand on a GitHub macOS runner from a **private** repo, with the
+   same secrets stored there and a token that can write to the certificates repo. Afterwards I remove that
+   job and token. The TestFlight job here only ever reads the certificates.
+5. Art requests App Store Connect API access if it isn't on. I create a **Team** API key, download the `.p8`
+   once, and add the secrets above to GitHub myself. Never pasted into a chat
    ([creating API keys](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)).
-10. I create the two In-App Purchase products once the Paid Apps agreement is active, then test with sandbox
-    and TestFlight on a real iPhone.
-11. Internal TestFlight first, then an external group (its first build goes through TestFlight App Review),
-    then App Review for the public listing.
-12. I fill in the App Privacy answers, check the location purpose string, and submit when the build is honest
+6. If I build on a Mac, I put `DEVELOPMENT_TEAM = 34C3WF9YLQ` in `iosApp/Signing.local.xcconfig` (gitignored).
+7. I add an app icon to the Xcode project, which doesn't have one yet. App Store uploads need it.
+8. I create the two In-App Purchase products once the Paid Apps agreement is active, then test with sandbox
+   and TestFlight on a real iPhone.
+9. Internal TestFlight first, then an external group (its first build goes through TestFlight App Review),
+   then App Review for the public listing.
+10. I fill in the App Privacy answers, check the location purpose string, and submit when the build is honest
     and complete.

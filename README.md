@@ -248,7 +248,7 @@ open TowerScope.xcodeproj                     # pick an iPhone, then Run
 ```
 
 The Xcode pre-build phase runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`. App Store uploads
-need Xcode 26 or later. The bundle ID is `io.towerscope.live`. Linux can't build the iPhone app; the
+need Xcode 26 or later. The bundle ID is `com.wildhorsepm.towerscope`. Linux can't build the iPhone app; the
 [iOS workflow](.github/workflows/ios.yml) builds it on GitHub's Macs (an unsigned simulator build on every
 push, and TestFlight uploads by hand once the signing secrets exist). See [IOS.md](IOS.md).
 
